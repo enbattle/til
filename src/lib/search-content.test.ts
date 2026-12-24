@@ -109,15 +109,11 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         '/computing-fundamentals/virtual-memory',
         'Computing Fundamentals',
       ),
+      row('KV Cache', '/ai-and-ml/kv-cache', 'AI and Machine Learning'),
       row(
         'Git Rebase vs. Merge',
         '/engineering-practices/git-rebase-vs-merge',
         'Engineering Practices',
-      ),
-      row(
-        'Design a Ticket Booking System (like Ticketmaster)',
-        '/system-design/ticket-booking',
-        'System Design',
       ),
     ],
   ],

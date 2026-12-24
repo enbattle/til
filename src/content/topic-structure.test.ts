@@ -63,14 +63,10 @@ const PENDING_WORD_BUDGET = 1000;
  */
 const PENDING: ReadonlySet<string> = new Set([
   'ai-and-ml/hybrid-search-and-reranking',
-  'ai-and-ml/kv-cache',
   'ai-and-ml/lora-and-qlora',
-  'ai-and-ml/prompt-engineering',
   'ai-and-ml/rag-evaluation',
-  'ai-and-ml/tokenization',
   'ai-and-ml/vector-search',
   'ai-and-ml/what-are-evals',
-  'ai-and-ml/what-is-mcp',
   'ai-and-ml/what-is-mlops',
   'ai-and-ml/what-is-rag',
   'ai-and-ml/when-to-finetune',
