@@ -64,10 +64,6 @@ const PENDING_WORD_BUDGET = 1000;
 const PENDING: ReadonlySet<string> = new Set([
   'coding-agents/keeping-ai-native-docs-from-going-stale',
   'coding-agents/triaging-ai-code-review',
-  'computing-fundamentals/data-representation',
-  'computing-fundamentals/encoding-hashing-and-encryption',
-  'computing-fundamentals/http-and-https',
-  'computing-fundamentals/ip-tcp-udp-and-dns',
   'computing-fundamentals/processes-threads-and-async',
   'computing-fundamentals/rest-vs-grpc-vs-graphql',
   'computing-fundamentals/stack-heap-and-garbage-collection',

@@ -105,16 +105,16 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Systems and Infrastructure',
       ),
       row(
-        'Virtual Memory',
-        '/computing-fundamentals/virtual-memory',
+        'Compilers, Interpreters and JIT Compilation',
+        '/computing-fundamentals/compilers-interpreters-and-jit',
+        'Computing Fundamentals',
+      ),
+      row(
+        'HTTP and HTTPS',
+        '/computing-fundamentals/http-and-https',
         'Computing Fundamentals',
       ),
       row('KV Cache', '/ai-and-ml/kv-cache', 'AI and Machine Learning'),
-      row(
-        'Git Rebase vs. Merge',
-        '/engineering-practices/git-rebase-vs-merge',
-        'Engineering Practices',
-      ),
     ],
   ],
   [
