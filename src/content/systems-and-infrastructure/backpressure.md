@@ -19,9 +19,9 @@ Having no limit isn't a third choice. It lets the machine decide for you, at the
 Without a limit, at 200 bytes a row:
 
 ```text
-piling up     1,000,000 − 10,000     = 990,000 rows a second
-memory        990,000 × 200 bytes    ≈ 200 MB a second
-8 GB is full  8,000 MB ÷ 200 MB      = 40 seconds
+piling up     1,000,000 a second − 10,000 a second = 990,000 rows a second
+memory        990,000 a second × 200 bytes         ≈ 200 MB a second
+8 GB is full  8,000 MB ÷ 200 MB a second           = 40 seconds
 ```
 
 A limit of 1,000 rows fixes it:

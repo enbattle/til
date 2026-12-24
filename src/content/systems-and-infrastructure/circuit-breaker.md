@@ -23,20 +23,20 @@ The wrapper is a **circuit breaker**, named after the switch that cuts the power
 Checkout takes 200 orders a second and has 200 threads. A normal payment takes 0.1 seconds:
 
 ```text
-normal                     200 × 0.1 s = 20 threads busy
-provider hangs, 10 s limit 200 × 10 s  = 2,000 needed, but only 200 exist
-                           all taken after 200 ÷ 200 = 1 second
+normal                     200 a second × 0.1 s = 20 threads busy
+provider hangs, 10 s limit 200 a second × 10 s  = 2,000 needed, only 200 exist
+                           all taken after 200 ÷ 200 a second = 1 second
 ```
 
 Now shorten the limit to 0.5 seconds, and open the breaker after 5 failures in a row:
 
 ```text
-before it opens   200 × 0.5 s = 100 threads busy, so the site keeps working
+before it opens   200 a second × 0.5 s = 100 threads busy, so the site keeps working
 while it's open   calls fail at once, so almost no threads are held
 after 30 s        one trial call decides whether to close it
 ```
 
-In those 30 seconds the provider is spared 30 × 200 = 6,000 calls, which helps if it was failing from overload.
+In those 30 seconds the provider is spared 30 seconds × 200 a second = 6,000 calls, which helps if it was failing from overload.
 
 ## A harder example
 

@@ -38,6 +38,21 @@ strings included, so reword a comment that names one; what it scans, the sink
 list and what gets past it are in `scripts/check-raw-html.mjs`'s header.
 It decodes escapes first, so `\u0069nnerHTML` fails too.
 
+`npm run check:sums` recalculates every sum with an `=` or `≈` in a topic or case
+study, in prose, a table or a plain code block, and fails on one that is wrong,
+whose units don't work out to the result's, or that it can't read. It converts
+every time, amount of data, sum of money and rate to one base unit first, so
+`2 days × 24 hours a day = 48 hours` passes and `= 48 days` doesn't. How it reads a sum, how much rounding it allows and what
+it misses are in `scripts/check-sums.mjs`'s header. When it fails, correct the
+sum, write in the missing units, or rewrite it so it can be read. Only if it isn't arithmetic, or the check
+misreads it, add it to `EXCEPTIONS` there, with the file, the text as a reader
+sees it and the reason. An entry that is no longer needed fails too.
+
+`verify` runs the build before the tests because
+`scripts/check-bundle.test.mjs` reads `dist/`: with the tests first, an old
+build failed them on correct work. If `npm run test:run` alone fails there, run
+`npm run build` first.
+
 Each check script named here exports its logic as a function that takes the root it
 checks (default: the repository, `ROOT`) and returns its problems as strings
 (`check-pipeline-log.mjs` takes the log's text instead), and runs its

@@ -53,7 +53,8 @@ docs/writing-standard.md exactly:
   Put `The essentials` through its first-section test before going on.
 - **Structure and budget**: run `npx vitest run src/content/topic-structure.test.ts`
   rather than estimating: it names the word count when the prose is over budget,
-  and every other mechanical problem.
+  and every other structural problem. Run `npm run check:sums` too: it
+  recalculates each sum, units included.
 
 - **If a System Design case study already leans on the new topic's idea,**
   you may add a link to it there, at the point the case study uses it (a

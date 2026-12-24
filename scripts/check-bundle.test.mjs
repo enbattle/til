@@ -6,7 +6,7 @@
 // the file at fault; `[]` when every body is in its own lazy chunk. Importing
 // it runs nothing.
 import { spawnSync } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanTemps, repoWith, slashes } from '../src/test/guard-helpers.mjs';
@@ -105,9 +105,10 @@ it('fails, saying so, when there is no build output', () => {
   expect(slashes(bundleProblems(root)).join('\n')).toMatch(/dist\/assets/);
 });
 
-// The real repository's bundle is checked only when it has been built:
-// `verify` runs the tests before `npm run build`, and CI's checkout has no
-// dist/.
+// The real repository's bundle is checked only when it has been built.
+// `verify` (so CI too) runs `npm run build` just before the tests, so they read
+// a current dist/. The tests run on their own may find none, as in a fresh
+// checkout, or an old one, which fails here until the next build.
 const BUILT = existsSync(resolve('dist/assets'));
 describe.skipIf(!BUILT)('check-bundle on the built repository', () => {
   it('returns no problems', () => {
@@ -116,8 +117,8 @@ describe.skipIf(!BUILT)('check-bundle on the built repository', () => {
 });
 
 // docs/specs/in-process-checks.md, criterion 2: the one run as a script. It
-// runs with or without a build, so CI still proves the CLI part runs: built,
-// it passes; unbuilt, it fails naming dist/assets.
+// runs with or without a build: built, it passes; unbuilt, it fails naming
+// dist/assets.
 it('runs as a script: exit 0 when built, exit 1 naming dist/assets when not', () => {
   const result = spawnSync(process.execPath, [resolve('scripts/check-bundle.mjs')], {
     encoding: 'utf8',
@@ -129,4 +130,23 @@ it('runs as a script: exit 0 when built, exit 1 naming dist/assets when not', ()
     expect(result.status).toBe(1);
     expect(result.stderr).toMatch(/dist[\\/]assets/);
   }
+});
+
+// docs/specs/arithmetic-check.md, criterion 14. The order matters to the tests
+// above, which read dist/: a build after them would leave them an old one.
+describe('the order of the steps in `verify`', () => {
+  const { scripts } = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
+  const steps = scripts.verify.split(' && ').map((step) => step.replace('npm run ', ''));
+
+  it('builds just before the tests, and ends with size and check:bundle', () => {
+    expect(steps.slice(-4)).toEqual(['build', 'test:run', 'size', 'check:bundle']);
+  });
+
+  it('runs check:sums just after check:raw-html', () => {
+    expect(steps[steps.indexOf('check:raw-html') + 1]).toBe('check:sums');
+  });
+
+  it('names only scripts that exist', () => {
+    expect(steps.filter((step) => !(step in scripts))).toEqual([]);
+  });
 });

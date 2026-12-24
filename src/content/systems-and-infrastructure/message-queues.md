@@ -22,7 +22,7 @@ adds a message       keeps it    takes it, sends
 in a few ms                      the email, confirms
 ```
 
-The provider goes down for ten minutes, with 5 sign-ups a second. The messages wait: 5 × 600 = 3,000 of them. No sign-up fails. When the provider returns, a worker that sends 20 a second gains 15 on the line each second, and clears it in 3,000 ÷ 15 = 200 seconds.
+The provider goes down for ten minutes, with 5 sign-ups a second. The messages wait: 5 a second × 600 seconds = 3,000 of them. No sign-up fails. When the provider returns, a worker that sends 20 a second gains 15 on the line each second, and clears it in 3,000 ÷ 15 a second = 200 seconds.
 
 If you need to catch up faster, add workers. Each message goes to one of them.
 

@@ -35,7 +35,7 @@ The drafts also don't sound like your team. Three good replies in the prompt as 
 A year later the prompt has grown to 6,000 [tokens](/ai-and-ml/tokenization) (words or pieces of words) of style rules and examples, sent with every ticket:
 
 ```text
-5,000 tickets × 6,000 tokens = 30 million tokens a day, before any ticket text
+5,000 tickets a day × 6,000 tokens = 30 million tokens a day, before any ticket text
 ```
 
 The replies are good, but the bill isn't. Now fine-tuning may pay off. You have thousands of approved replies to train on, and a small, cheap model trained on this one task may match the large one with no style rules in the prompt.

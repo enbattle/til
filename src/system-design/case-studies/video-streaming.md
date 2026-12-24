@@ -29,7 +29,7 @@ The phone recorded the clip at 10 Mbit/s, so every second of video takes 10 mega
 ```text
 file size:
   10 Mbit/s × 600 s = 6,000 Mbit
-  6,000 Mbit ÷ 8 = 750 MB
+  6,000 Mbit ÷ 8 bits a byte = 750 MB
 Wi-Fi at 50 Mbit/s, per second of video:
   10 Mbit ÷ 50 Mbit/s = 0.2 s to download
 ```
@@ -38,9 +38,9 @@ Now try the 5 Mbit/s the requirements promise, and the tunnel's 1.5:
 
 ```text
 5 Mbit/s:
-  10 ÷ 5 = 2 s to download each second of video
+  10 Mbit ÷ 5 Mbit/s = 2 s
 tunnel, 1.5 Mbit/s:
-  10 ÷ 1.5 ≈ 6.7 s
+  10 Mbit ÷ 1.5 Mbit/s ≈ 6.7 s
 ```
 
 Each second of video takes 2 seconds to arrive at 5 Mbit/s, so it freezes half the time, and in the tunnel most of the time. One file can't suit both connections.
@@ -57,7 +57,8 @@ rung    bitrate
 720p    2.8
 1080p   5.0
 audio   0.1
-total:  0.4 + 0.8 + 1.4 + 2.8 + 5.0 + 0.1 = 10.5 Mbit/s
+total:  0.4 Mbit/s + 0.8 Mbit/s + 1.4 Mbit/s + 2.8 Mbit/s
+        + 5.0 Mbit/s + 0.1 Mbit/s = 10.5 Mbit/s
 ```
 
 A player in the tunnel takes the 360p rung at 0.8 Mbit/s, and a TV on fiber takes 1080p. But a connection changes mid-video, so the player can't commit to a rung at the start. Cut each rung into pieces of a few seconds, the **segments**, and it can choose again before each one. A **manifest**, a list of the rungs and their segments, tells it what exists.
@@ -80,10 +81,10 @@ Each of those parts has to be sized, and delivery is the largest.
 
 These size the CDN edges, the object store and the transcode workers. A day is 86,400 seconds, and peak is 3 times the average ([numbers every engineer should know](/engineering-practices/numbers-every-engineer-should-know)).
 
-- **CDN edges, bandwidth:** 37.5 Tbit/s at peak. 100 million viewers × 60 minutes is 100 million hours of video a day; ÷ 24 hours ≈ 4.17 million streams (viewers watching at once) on average; × 3 ≈ 12.5 million at peak; × an assumed 3 Mbit/s each = 37.5 million Mbit/s = 37.5 Tbit/s. Over a day, 100 million hours × 3,600 s × 3 Mbit/s ÷ 8 = 135 PB.
-- **CDN edges, requests:** 6.25 million a second at peak. Each stream fetches a video segment and an audio segment every 4 seconds (the length chosen below): 12.5 million × 2 ÷ 4 = 6.25 million.
-- **Object store:** 770 TB added a day. Originals: 500,000 × 750 MB = 375 TB. Rungs: 10.5 Mbit/s × 600 s = 6,300 Mbit ÷ 8 = 787.5 MB each, × 500,000 ≈ 394 TB. 375 + 394 = 769, about 770 TB.
-- **Transcode workers:** about 75,000 cores at peak. A core is one processor unit doing one thing at a time. 500,000 uploads × 600 s = 300 million video-seconds a day; assume all five rungs take 5 core-seconds (one core busy for one second) per video-second; 300 million × 5 = 1.5 billion core-seconds; ÷ 86,400 ≈ 17,400 cores on average; × 3 ≈ 52,000 at peak; ÷ 0.7, so they're at most 70% busy, ≈ 75,000.
+- **CDN edges, bandwidth:** 37.5 Tbit/s at peak. 100 million viewers × 60 minutes is 100 million hours of video a day; ÷ 24 hours a day ≈ 4.17 million streams (viewers watching at once) on average; × 3 ≈ 12.5 million at peak; × an assumed 3 Mbit/s each = 37.5 million Mbit/s = 37.5 Tbit/s. Over a day, 100 million hours × 3,600 seconds an hour × 3 Mbit/s ÷ 8 bits a byte = 135 PB.
+- **CDN edges, requests:** 6.25 million a second at peak. Each stream fetches a video segment and an audio segment every 4 seconds (the length chosen below): 12.5 million × 2 ÷ 4 s = 6.25 million a second.
+- **Object store:** 770 TB added a day. Originals: 500,000 a day × 750 MB = 375 TB a day. Rungs: 10.5 Mbit/s × 600 s = 6,300 Mbit ÷ 8 bits a byte = 787.5 MB each, and 500,000 a day × 787.5 MB ≈ 394 TB a day. 375 TB a day + 394 TB a day = 769 TB a day, about 770 TB.
+- **Transcode workers:** about 75,000 cores at peak. A core is one processor unit doing one thing at a time. 500,000 uploads a day × 600 s = 300 million seconds of video a day; assume all five rungs together take 5 core-seconds (one core busy for one second) per second of video; 300 million seconds of video a day × 5 = 1.5 billion core-seconds a day; ÷ 86,400 seconds a day ≈ 17,400 cores on average; × 3 ≈ 52,000 at peak; ÷ 0.7 ≈ 75,000, so that they're at most 70% busy.
 
 Those are the sizes. Next, what the clients send and what is stored.
 
@@ -121,13 +122,13 @@ The simpler design runs one encode per rung, start to finish. Assume an encoder 
 
 ```text
 10-minute clip, 720p:
-  600 s × 1.2 = 720 core-seconds
-  720 ÷ 4 = 180 s
+  600 s × 1.2 core-seconds a second = 720 core-seconds
+  720 core-seconds ÷ 4 cores = 180 s
 1-hour video, 720p:
-  3,600 s × 1.2 = 4,320 core-seconds
-  4,320 ÷ 4 = 1,080 s = 18 min
+  3,600 s × 1.2 core-seconds a second = 4,320 core-seconds
+  4,320 core-seconds ÷ 4 cores = 1,080 s = 18 min
 longest video that fits 5 minutes:
-  1.2 ÷ 4 = 0.3 s of work per second of video
+  1.2 core-seconds a second ÷ 4 cores = 0.3 s of work per second of video
   300 s ÷ 0.3 = 1,000 s ≈ 17 min
 ```
 
@@ -137,9 +138,9 @@ So cut each rung into 60-second **chunks**, each its own encode task, run in par
 
 ```text
 one 720p chunk:
-  60 s × 1.2 ÷ 4 = 18 s
+  60 s × 1.2 core-seconds a second ÷ 4 cores = 18 s
 one 1080p chunk, at an assumed 2.4 core-seconds per second:
-  60 s × 2.4 ÷ 4 = 36 s
+  60 s × 2.4 core-seconds a second ÷ 4 cores = 36 s
 1-hour video:
   60 chunks × 5 rungs = 300 tasks
   300 × 4 cores = 1,200 cores, for under a minute
@@ -158,18 +159,18 @@ The simpler choice is long segments: fewer requests, and fewer keyframes, since 
 
 ```text
 first segment, 480p at 1.4 Mbit/s, over 5 Mbit/s:
-  6 s: 6 × 1.4 ÷ 5 ≈ 1.7 s
-  4 s: 4 × 1.4 ÷ 5 ≈ 1.1 s
+  6 s: 6 s × 1.4 Mbit/s ÷ 5 Mbit/s ≈ 1.7 s
+  4 s: 4 s × 1.4 Mbit/s ÷ 5 Mbit/s ≈ 1.1 s
 setup, assumed: 4 round trips × 100 ms = 0.4 s
-  6 s: 1.7 + 0.4 = 2.1 s, over the 2 s target
-  4 s: 1.1 + 0.4 = 1.5 s
+  6 s: 1.7 s + 0.4 s = 2.1 s, over the 2 s target
+  4 s: 1.1 s + 0.4 s = 1.5 s
 edge requests a second (12.5 million streams × 2 segments ÷ length):
-  6 s: 12.5M × 2 ÷ 6 ≈ 4.2M
-  4 s: 12.5M × 2 ÷ 4 = 6.25M
-  2 s: 12.5M × 2 ÷ 2 = 12.5M
+  6 s: 12.5M × 2 ÷ 6 s ≈ 4.2M a second
+  4 s: 12.5M × 2 ÷ 4 s = 6.25M a second
+  2 s: 12.5M × 2 ÷ 2 s = 12.5M a second
 tunnel, 1.5 Mbit/s, one 4 s segment of 1080p:
   4 s × 5 Mbit/s = 20 Mbit
-  20 ÷ 1.5 ≈ 13 s
+  20 Mbit ÷ 1.5 Mbit/s ≈ 13 s
 ```
 
 Add an assumed 0.4 seconds of setup, fetching the manifest and opening connections. At 6 seconds the first frame then arrives at 2.1 seconds and misses the target; at 4 it arrives at 1.5. So segments are 4 seconds long.
@@ -186,22 +187,22 @@ The simpler design lets each edge read the object store on a miss. Assume the CD
 
 ```text
 read from the store, a day:
-  135 PB × 10% = 13.5 PB
+  135 PB a day × 10% = 13.5 PB a day
 a month:
-  13.5 PB × 30 = 405 PB = 405,000,000 GB
+  13.5 PB a day × 30 days = 405 PB = 405,000,000 GB
 egress:
-  405,000,000 × $0.02 = $8.1 million
+  405,000,000 GB × $0.02 per GB = $8.1 million
 ```
 
 That's a lot to pay for bytes already sent once. A **shield** is a few large caches per region, between the edges and the store. If one hits 80% of what reaches it, the store sends 20% of the edges' misses:
 
 ```text
 read from the store, a day:
-  13.5 PB × 20% = 2.7 PB (2% of 135 PB)
+  13.5 PB a day × 20% = 2.7 PB a day (2% of 135 PB)
 a month:
-  2.7 PB × 30 = 81 PB = 81,000,000 GB
+  2.7 PB a day × 30 days = 81 PB = 81,000,000 GB
 egress:
-  81,000,000 × $0.02 ≈ $1.6 million
+  81,000,000 GB × $0.02 per GB ≈ $1.6 million
 ```
 
 It works because of the long tail, the many videos each watched rarely. A video watched 20 times a day across 20 cities is fetched by each edge, usually after eviction, while a regional shield fetches it once. The price is an extra hop on an edge miss, and the shields themselves.

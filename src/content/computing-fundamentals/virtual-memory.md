@@ -20,7 +20,7 @@ Each program has an array of 80 MB:
 
 ```text
 80 MB ÷ 4 KB = about 20,000 pages
-address 4,000,000 ÷ 4,096 bytes a page = 976.6, so it is on page 976
+address 4,000,000 bytes ÷ 4,096 bytes a page = 976.6, so it is on page 976
 
                program A's page 976  →  RAM block 52,117
                program B's page 976  →  RAM block 8,340

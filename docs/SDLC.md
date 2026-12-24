@@ -149,8 +149,7 @@ reference-style link, a line folded into the item above).
 The standing constraints every stage is held to (accessibility, security,
 the process rules above), in one short numbered list that points to where
 each detail lives. The spec is checked against it before approval, and every
-reviewer of a change is given it (the file's own opening lists which stages
-those are). When a spec and a line there conflict, the line wins
+reviewer of a change is given it. When a spec and a line there conflict, the line wins
 unless the user amends the file; a stage that finds the conflict stops and
 asks rather than choosing.
 

@@ -40,7 +40,7 @@ For the store, relational wins. Checkout has to create the order and reduce the 
 The store now runs its own deliveries, and 200,000 vans report their position every 4 seconds:
 
 ```text
-200,000 ÷ 4 = 50,000 writes a second
+200,000 vans ÷ 4 seconds = 50,000 writes a second
 ```
 
 That's more than one ordinary relational server is likely to handle. You could split the table across servers yourself, but then combining tables and changing them together gets hard. Those are the things you chose it for.

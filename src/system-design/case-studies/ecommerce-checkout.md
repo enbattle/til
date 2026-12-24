@@ -35,23 +35,23 @@ If any step fails, the database undoes the earlier ones, so stock isn't taken wi
 
 ```text
 average:
-  1,000 ÷ 86,400 s ≈ 0.012 a second
+  1,000 a day ÷ 86,400 s a day ≈ 0.012 a second
 peak:
-  0.012 × 10 ≈ 0.12 a second
+  0.012 a second × 10 ≈ 0.12 a second
 ```
 
 Nobody waits at that rate. Now run the same steps on this shop's 10 million orders a day, assuming the bank takes 2 seconds to answer and a flash deal draws 20 orders a second to one SKU:
 
 ```text
 average:
-  10,000,000 ÷ 86,400 s ≈ 120 a second
+  10,000,000 a day ÷ 86,400 s a day ≈ 120 a second
 peak:
-  120 × 10 = 1,200 a second
+  120 a second × 10 = 1,200 a second
 orders a second one SKU can sell
 while its row is locked for the bank:
-  1 ÷ 2 s = 0.5
+  1 order ÷ 2 s = 0.5 a second
 deal demand against that:
-  20 ÷ 0.5 = 40 times too much
+  20 a second ÷ 0.5 a second = 40 times too much
 ```
 
 Step 2 locks the kettle's stock row until the commit, so the 2-second bank call keeps the row locked, and the deal's orders queue behind one another. The bank is also outside the database, and a rollback can't un-authorize a card. A crash after step 3 leaves money held for an order that doesn't exist, and a retry after a lost answer could authorize twice. An unwanted authorization needs a separate **void** call.
@@ -76,11 +76,11 @@ That is every part. Now to size them.
 
 These size the catalog service, the catalog cache, the inventory service's database and the order database. A day is 86,400 seconds, peak is ten times the average, and figures are rounded.
 
-- **Product pages:** about 120,000 reads a second at peak, the load on the catalog service. 1 billion ÷ 86,400 ≈ 12,000 on average, and 12,000 × 10 = 120,000.
-- **Catalog cache:** about 100 GB. Assume the top 10% of 100 million products draw 95% of views: 100 million × 10% = 10 million products, × 10 KB each = 100 GB. The other 5% of views miss the cache and reach the catalog database: 120,000 × 5% = 6,000 reads a second.
-- **Orders:** about 1,200 a second at peak, the load on the order service. 10 million ÷ 86,400 ≈ 120 on average, and 120 × 10 = 1,200. At 2.5 lines each, that is 1,200 × 2.5 = 3,000 lines a second.
-- **Inventory database:** about 9,000 writes a second at peak. Each line writes 3 times over an order's life (reserve, commit, ship): 3,000 × 3 = 9,000.
-- **Order database:** 18 TB a year. 10 million orders × 5 KB = 50 GB a day, and 50 GB × 365 ≈ 18 TB.
+- **Product pages:** about 120,000 reads a second at peak, the load on the catalog service. 1 billion a day ÷ 86,400 seconds a day ≈ 12,000 a second on average, and 12,000 a second × 10 = 120,000 a second.
+- **Catalog cache:** about 100 GB. Assume the top 10% of 100 million products draw 95% of views: 100 million × 10% = 10 million products, × 10 KB each = 100 GB. The other 5% of views miss the cache and reach the catalog database: 120,000 reads a second × 5% = 6,000 reads a second.
+- **Orders:** about 1,200 a second at peak, the load on the order service. 10 million a day ÷ 86,400 seconds a day ≈ 120 a second on average, and 120 a second × 10 = 1,200 a second. At 2.5 lines each, that is 1,200 a second × 2.5 = 3,000 lines a second.
+- **Inventory database:** about 9,000 writes a second at peak. Each line writes 3 times over an order's life (reserve, commit, ship): 3,000 lines a second × 3 = 9,000 a second.
+- **Order database:** 18 TB a year. 10 million orders a day × 5 KB = 50 GB a day, and 50 GB a day × 365 days a year ≈ 18 TB a year.
 
 The first decision protects the stock rows that take those 9,000 writes.
 
@@ -130,7 +130,7 @@ The simpler order of steps is to authorize the card first and take the stock aft
 
 ```text
 orders a day that meet a sell-out:
-  10,000,000 ÷ 1,000 = 10,000
+  10,000,000 a day ÷ 1,000 = 10,000 a day
 ```
 
 That is 10,000 authorizations a day with nothing to sell, each needing a void, and some banks show an authorization as a pending charge for days. Checking the count first doesn't help: two shoppers can both see "1 left" and press the button, the check-then-act bug in [race conditions](/systems-and-infrastructure/race-conditions).
@@ -166,7 +166,7 @@ The saga's price: while `o_5521` waits on the bank, another shopper sees "1 left
 
 ```text
 legitimate orders refused a day:
-  10,000,000 ÷ 500 = 20,000
+  10,000,000 a day ÷ 500 = 20,000 a day
 ```
 
 That turns away 20,000 real orders a day, and "identical" needs a rule for every field.

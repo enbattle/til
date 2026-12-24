@@ -21,7 +21,7 @@ The browser could ask every few seconds, but nearly every answer is "nothing new
 With 10,000 people watching their order pages, simply asking every 2 seconds costs:
 
 ```text
-10,000 ÷ 2 = 5,000 requests a second, nearly all answered "nothing new"
+10,000 users ÷ 2 seconds = 5,000 requests a second, nearly all answered "nothing new"
 ```
 
 News flows one way here, so SSE fits:

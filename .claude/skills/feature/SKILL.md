@@ -155,7 +155,8 @@ goes to Stage 4a's test-writer). **Before every
 snapshot**, here and in later re-runs, run each `verify` step up to and including
 `test:run` as its own command: the chain stops at its first failure, so an
 expected one hides whatever comes after it. Only the new tests may fail, plus
-type errors for names the spec or finding introduces.
+type errors for names the spec or finding introduces. Those also fail `build`, and
+`check-bundle.test.mjs` may then fail on the old `dist/`.
 
 Then lock the tests, naming every fixture the test-writer created or changed:
 

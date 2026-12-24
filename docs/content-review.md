@@ -79,7 +79,7 @@ reviewed batch to the same branch and push once at the end. A merge is one item,
 receives moved prose isn't an item.
 
 1. Draft every item yourself, one after another. After each, run
-   `npx vitest run src` and Stage 3's rule-of-thumb check, and fix what they
+   `npx vitest run src`, `npm run check:sums` and Stage 3's rule-of-thumb check, and fix what they
    find, except a failure the skill says to leave until the last draft. Run the
    skill's Stage 2 once, after the last.
 2. One fresh Stage 3 reviewer (`model: "opus"`, since catching a wrong claim needs
@@ -88,7 +88,7 @@ receives moved prose isn't an item.
    duplication and contradictory claims. Report only High and Medium correctness findings; a
    Teaching progression violation or a failed first-section test is Medium."
 3. Its findings go through Stage 3's triage. Apply the fixes once, with no full
-   re-review (Fix rounds `1`), re-run `npx vitest run src`, then send the same
+   re-review (Fix rounds `1`), re-run `npx vitest run src` and `npm run check:sums`, then send the same
    reviewer (`SendMessage`) each changed paragraph, before and after, and each
    finding you rejected or called theoretical, with your evidence. One it still
    stands by goes to the user. Prose edited after this is sent back too. It confirms each

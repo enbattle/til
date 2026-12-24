@@ -27,24 +27,24 @@ For a city of 1,000 drivers and 10,000 rides a day, that's fine. Peak traffic is
 
 ```text
 average:
-  10,000 ÷ 86,400 s ≈ 0.12 a second
+  10,000 a day ÷ 86,400 s a day ≈ 0.12 a second
 peak:
-  0.12 × 10 = 1.2 a second
+  0.12 a second × 10 = 1.2 a second
 rows checked at peak:
-  1.2 × 1,000 = 1,200 a second
+  1.2 a second × 1,000 = 1,200 a second
 ```
 
 Now use this service's numbers, and assume one server checks 10 million rows a second:
 
 ```text
 average:
-  25,000,000 ÷ 86,400 s ≈ 289 a second
+  25,000,000 a day ÷ 86,400 s a day ≈ 289 a second
 peak:
-  289 × 10 ≈ 2,900 a second
+  289 a second × 10 ≈ 2,900 a second
 rows checked at peak:
-  2,900 × 3,000,000 = 8,700,000,000 a second
+  2,900 a second × 3,000,000 = 8,700,000,000 a second
 servers:
-  8,700,000,000 ÷ 10,000,000 = 870
+  8,700,000,000 a second ÷ 10,000,000 a second = 870
 ```
 
 That's 870 servers just to find nearby cars. So look drivers up by area: a **geospatial index** keeps drivers sorted by place, and "who is near?" reads only the few areas around the pickup. Reads get cheap, but now every ping from every moving driver rewrites the index too.
@@ -65,10 +65,10 @@ Next, how big each part has to be.
 
 These size the location index's nodes, the matching workers' load, the gateways' connections and the trip and driver store's shards. Peak request rates are ten times the average.
 
-- **Location index:** 600 MB of entries in 12 **shards**, slices of the data that each live on their own server ([partitioning vs. sharding](/systems-and-infrastructure/partitioning-vs-sharding)), because the writes are the problem. 3,000,000 drivers × 200 bytes = 600 MB, which one node holds. Pings arrive at 3,000,000 ÷ 4 s = 750,000 a second. At an assumed 100,000 updates a second per node, 750,000 ÷ 100,000 = 7.5, so 8 nodes, and half again for uneven busy areas gives 8 × 1.5 = 12.
-- **Matching workers:** about 2,900 requests and 4,100 offers a second at peak. 25,000,000 ÷ 86,400 ≈ 289 requests a second on average, × 10 ≈ 2,900. At an assumed 70% acceptance, a ride needs 1 ÷ 0.7 ≈ 1.43 offers, and 2,900 × 1.43 ≈ 4,100.
-- **Gateways:** 4.3 million WebSockets, about 60 servers. Riders on a trip: 25,000,000 × 25 minutes ÷ 1,440 minutes a day ≈ 434,000 on average, × 3 for the busiest hour ≈ 1,300,000 (the 10× peak lasts seconds). Add the 3,000,000 drivers for 4,300,000. At an assumed limit of 100,000 a server, run at 70% for headroom: 4,300,000 ÷ 70,000 ≈ 61. Each of the 1,300,000 riders gets a position every 4 seconds, 325,000 pushes a second.
-- **Trip and driver store:** about 58,000 writes a second, in 16 shards. At an assumed 10 row writes a ride, 2,900 × 10 = 29,000 a second, and outbox rows double it to 58,000. At an assumed 5,000 writes a second per primary (the server that takes a shard's writes), 58,000 ÷ 5,000 ≈ 12, and a third more for headroom is 12 × 4 ÷ 3 = 16.
+- **Location index:** 600 MB of entries in 12 **shards**, slices of the data that each live on their own server ([partitioning vs. sharding](/systems-and-infrastructure/partitioning-vs-sharding)), because the writes are the problem. 3,000,000 drivers × 200 bytes = 600 MB, which one node holds. Pings arrive at 3,000,000 ÷ 4 s = 750,000 a second. At an assumed 100,000 updates a second per node, 750,000 a second ÷ 100,000 a second = 7.5, so 8 nodes, and half again for uneven busy areas gives 8 × 1.5 = 12.
+- **Matching workers:** about 2,900 requests and 4,100 offers a second at peak. 25,000,000 a day ÷ 86,400 seconds a day ≈ 289 requests a second on average, × 10 ≈ 2,900 a second. At an assumed 70% acceptance, a ride needs 1 ÷ 0.7 ≈ 1.43 offers, and 2,900 a second × 1.43 ≈ 4,100 a second.
+- **Gateways:** 4.3 million WebSockets, about 60 servers. Riders on a trip: 25,000,000 a day × 25 minutes ÷ 1,440 minutes a day ≈ 434,000 on average, × 3 for the busiest hour ≈ 1,300,000 (the 10× peak lasts seconds). Add the 3,000,000 drivers for 4,300,000. At an assumed limit of 100,000 a server, run at 70% for headroom: 4,300,000 ÷ 70,000 ≈ 61. Each of the 1,300,000 riders gets a position every 4 seconds, 325,000 pushes a second.
+- **Trip and driver store:** about 58,000 writes a second, in 16 shards. At an assumed 10 row writes a ride, 2,900 a second × 10 = 29,000 a second, and outbox rows double it to 58,000. At an assumed 5,000 writes a second per primary (the server that takes a shard's writes), 58,000 a second ÷ 5,000 a second ≈ 12, and a third more for headroom is 12 × 4 ÷ 3 = 16.
 
 The store's rows carry the strict half of the problem, so they come next.
 
@@ -121,7 +121,7 @@ The simpler option is where Start simple ended: keep the drivers table, add the 
 pings at peak:
   3,000,000 ÷ 4 s = 750,000 a second
 shards, at 5,000 durable writes each:
-  750,000 ÷ 5,000 = 150
+  750,000 a second ÷ 5,000 a second = 150
 ```
 
 That's 150 shards to store positions that are wrong within seconds. So the location index holds only the latest position per driver, in memory. A ping overwrites the driver's entry in a map from each hexagonal grid cell to its drivers, and "who is near?" reads the pickup's cell and the ring around it. History goes to the event log in batched appends, kept three days, which cost far less per update than a durable row.
@@ -136,9 +136,9 @@ The simpler option is to offer Rita's ride to the three closest drivers at once 
 
 ```text
 one at a time:
-  2,900 × 1.43 ≈ 4,100 a second
+  2,900 a second × 1.43 ≈ 4,100 a second
 three at once:
-  2,900 × 3 = 8,700 a second
+  2,900 a second × 3 = 8,700 a second
 ```
 
 That's about twice the offers. Two drivers who both tap are told "taken", and the quickest tapper beats the closest car. The 2-second requirement covers only the first offer, which one at a time doesn't delay.

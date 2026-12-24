@@ -28,7 +28,7 @@ CREATE TABLE orders_2026_06 PARTITION OF orders
 ```
 
 ```text
-five years   5 × 12 = 60 pieces of about 10 million rows
+five years   5 years × 12 pieces a year = 60 pieces of about 10 million rows
 June report  reads 1 piece and skips the other 59
 old month    drop one piece in moments, not 10 million single deletes
 ```

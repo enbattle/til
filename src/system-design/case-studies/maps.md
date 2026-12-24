@@ -36,27 +36,27 @@ But the search spreads outward from the origin like a ripple, finishing every in
 
 ```text
 new routes at peak:
-  100,000,000 users × 1 a day ÷ 86,400 s ≈ 1,160 a second
-  1,160 × 3 ≈ 3,500
+  100,000,000 users × 1 a day ÷ 86,400 s a day ≈ 1,160 a second
+  1,160 a second × 3 ≈ 3,500 a second
 phones navigating at peak:
-  20,000,000 sessions × 25 min ÷ 1,440 min a day ≈ 347,000
+  20,000,000 sessions a day × 25 min ÷ 1,440 min a day ≈ 347,000
   347,000 × 3 ≈ 1,000,000
 reroute checks, one a minute each:
   1,000,000 ÷ 60 s ≈ 16,700 a second
 all searches:
-  3,500 + 16,700 ≈ 20,000 a second
+  3,500 a second + 16,700 a second ≈ 20,000 a second
 
 one ripple search:
   5,000,000 × 0.0001 ms = 500 ms
 cores for 20,000 a second:
-  20,000 × 0.5 s = 10,000
+  20,000 a second × 0.5 s = 10,000
 ```
 
 That's 10,000 processor cores doing nothing but ripples. So skip the ripple. Before anyone asks for a route, work out the driving time across long stretches of road and store each as one extra segment that jumps over the small roads between: a **shortcut**. Search from the origin and from the destination at once, always moving toward bigger roads, and the two searches meet after a few hundred intersections. This precomputation is called **contraction hierarchies**, and it answers in under a millisecond. Assume 10 ms of CPU per search, everything included:
 
 ```text
 cores with shortcuts:
-  20,000 × 0.01 s = 200
+  20,000 a second × 0.01 s = 200
 ```
 
 200 cores is 50 times fewer. But a shortcut is only as true as the speeds it was built from, and speeds change every minute. Where those speeds come from, and the rest of the service around the search, is the architecture.
@@ -77,10 +77,10 @@ How big is each of these parts? That sets how many machines the design needs.
 
 These size the CDN and tile store, the routing servers, the probe pipeline and the road graph in memory. A day is 86,400 seconds, and peak is 3 times average.
 
-- **CDN and tile store:** about 350,000 tile requests a second at peak. At an assumed 100 tiles per user a day, 100 million × 100 = 10 billion a day; 10 billion ÷ 86,400 ≈ 116,000 a second on average, × 3 ≈ 350,000. A 95% hit rate leaves 5% × 350,000 = 17,500 a second for the tile store.
+- **CDN and tile store:** about 350,000 tile requests a second at peak. At an assumed 100 tiles per user a day, 100 million users × 100 a day = 10 billion a day; 10 billion a day ÷ 86,400 seconds a day ≈ 116,000 a second on average, × 3 ≈ 350,000 a second. A 95% hit rate leaves 5% × 350,000 a second = 17,500 a second for the tile store.
 - **Routing servers:** about 20,000 searches a second and 200 cores, as worked out in "Start simple". The 10 ms of CPU per search covers the chosen design's search (a few milliseconds, as the second decision shows) plus its alternatives and the response.
-- **Probe pipeline:** 1 million probes a second, in 100,000 uploads. The 1 million navigating phones each send a probe a second, batched in 10 seconds: 1,000,000 ÷ 10 = 100,000 uploads a second.
-- **Road graph:** 70 GB in each routing server's memory, plus 1.4 GB of live speeds. An assumed 700 million segments × 100 bytes = 70 GB; one 2-byte live speed per segment, 700,000,000 × 2 = 1.4 GB.
+- **Probe pipeline:** 1 million probes a second, in 100,000 uploads. The 1 million navigating phones each send a probe a second, batched in 10 seconds: 1,000,000 a second ÷ 10 = 100,000 uploads a second.
+- **Road graph:** 70 GB in each routing server's memory, plus 1.4 GB of live speeds. An assumed 700 million segments × 100 bytes = 70 GB; one 2-byte live speed per segment, 700,000,000 × 2 bytes = 1.4 GB.
 
 The routing line is why the second decision exists. First, the requests that carry all this.
 
@@ -139,9 +139,9 @@ The cost moves to the phone's GPU and battery, which draw every tile.
 Contraction hierarchies are the fast option from "Start simple", and in this design they fail on freshness. Their shortcuts hold today's travel times, so a changed speed means rebuilding them. Assume a rebuild takes at least 10 minutes:
 
 ```text
-rebuild:  10 min × 60 = 600 s (at least)
-target:   3 min × 60 = 180 s
-600 ÷ 180 ≈ 3.3 times too slow
+rebuild:  10 min × 60 s a minute = 600 s (at least)
+target:   3 min × 60 s a minute = 180 s
+600 s ÷ 180 s ≈ 3.3 times too slow
 ```
 
 Shortcuts would always be at least 10 minutes behind the traffic.
@@ -154,7 +154,7 @@ Assume customization takes 10 seconds on 32 cores. Capped at 8 cores per server,
 
 ```text
 work:  10 s × 32 cores = 320 core-seconds
-time:  320 ÷ 8 cores = 40 s
+time:  320 core-seconds ÷ 8 cores = 40 s
 ```
 
 The price: a search takes a few milliseconds, not under one, and every minute each server gives a quarter of its cores (8 of 32) to customization for 40 seconds. So plan twice the 200 search cores, 400, for that and for headroom.
@@ -167,12 +167,12 @@ The simpler option is a batch job every 5 minutes that reads the stored probes a
 
 ```text
 upload from the phone:      10 s
-waiting in queues:       10 + 10 = 20 s
-1-minute window:         20 + 60 = 80 s
-late probes:             80 + 20 = 100 s
-publish:                100 + 5 = 105 s
-next poll by routing:  105 + 10 = 115 s
-customization:         115 + 40 = 155 s
+waiting in queues:       10 s + 10 s = 20 s
+1-minute window:         20 s + 60 s = 80 s
+late probes:             80 s + 20 s = 100 s
+publish:                100 s + 5 s = 105 s
+next poll by routing:  105 s + 10 s = 115 s
+customization:         115 s + 40 s = 155 s
 ```
 
 155 s leaves 25 s of headroom under 180 s. So the aggregators work in one-minute **windows**. They assign each probe to a road segment (**map matching**, since GPS drifts 10 m or more), average the travel times per segment, and publish only the changes, as a file plus a pointer to the newest. They write the file first, so a poller never follows a pointer to a missing file. A segment needs three different sessions, so one phone can't fake a jam. If pointers go five minutes stale, routing falls back to typical speeds.

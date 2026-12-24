@@ -83,7 +83,10 @@ order: 4
     each with a bold lead naming a part the reader has now met, the colon
     inside the bold (`**Reads:**`, not `**Reads**:`), and its derivation from
     a requirement or a stated assumption, written out step by step. Round
-    sensibly and say so.
+    sensibly and say so. `check:sums` recalculates each sum, units included, so
+    write it as numbers with their units, operators, then `=` or `≈` and the
+    result, on one line or in one paragraph ("Give every number in a sum its
+    unit" in [writing-standard.md](writing-standard.md)).
   - `API and data model`: the two or three endpoints and the main table or
     record, with a sentence on the choice in them that matters (the key, the
     index).
@@ -148,7 +151,7 @@ order: 4
   `x: @../y`): the imported file would escape the source hash and the color
   guard, so both `check:diagrams` and `npm run diagrams` reject it. Changing a `--color-*` token the
   diagrams use means re-running `npm run diagrams` too. Size a diagram by the add-case-study checklist (item 4: nodes and participants). The
-  content column is about 720 px and a diagram is never scaled below 0.75, so
+  content column is at least 720 px on a desktop and a diagram is never scaled below 0.75, so
   every rendered SVG must fit within `MAX_WIDTH` in `scripts/check-diagrams.mjs` (`check:diagrams` fails a wider width in `manifest.json`); aim just under it. Lay it out to fit the column
   (`direction: down` usually fits better than `right`), use
   `shape: sequence_diagram` for a request flow, and look at the rendered SVG

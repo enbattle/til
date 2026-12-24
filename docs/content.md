@@ -63,6 +63,10 @@ Body markdown. Fenced ```lang code blocks are syntax-highlighted.
   they navigate client-side and respect the GitHub Pages base path. An
   `https://` link renders as a normal new-tab external link, and an in-page
   `#heading-id` link as a plain same-tab anchor.
+- `npm run check:sums` recalculates each sum on the page, units included, so
+  write it as numbers with their units, operators, then `=` or `≈` and the result
+  (`2 days × 24 hours a day = 48 hours`), not in words ("Give every number in a
+  sum its unit" in [writing-standard.md](writing-standard.md)).
 - The topic page builds an "On this page" list from the body's `##`
   headings: the right-hand nav from `xl` up, a sticky bar above the body that
   names the current section and opens the list on demand below that (no list when there are no `##` headings). Each entry links
