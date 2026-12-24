@@ -64,8 +64,8 @@ function markdownDraft(range: RootContent[]): string | undefined {
 
 /** The first inline code in the paragraph of `range` that opens with bold
  * `Section:`; throws, naming `id`, when there's no such paragraph, it names
- * no section, or the section isn't in the registry (an unknown one would
- * silently skip the systems-and-infrastructure rules). */
+ * no section, or the section isn't in the registry (an eval run checks the
+ * draft against that section's topics, so it has to be a real one). */
 function sectionOf(id: string, range: RootContent[]): string {
   const paragraph = range.find((node) => {
     if (node.type !== 'paragraph') return false;

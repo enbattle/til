@@ -128,8 +128,9 @@ order: 4
   markdown stack, so it counts exactly the links the page renders: inline or
   reference-style (`[text][ref]` plus `[ref]: /section/slug`), with any title.
   A link inside code (inline, fenced or indented) isn't a link and doesn't
-  count. The destination must be exactly `/section/slug` (a `#fragment` is
-  fine); a trailing slash drops it from those lists.
+  count. The destination must be `/section/slug`, in a link shape
+  [content.md](content.md#content-architecture) allows. A `#fragment` must match
+  a `#` or `##` heading on that page; `src/lib/catalog-gaps.test.ts` checks both.
 - **Diagrams are D2, rendered at build time.** Write one diagram per file at
   `src/system-design/diagrams/<slug>/<name>.d2` (lowercase kebab-case, one
   folder deep; both diagram scripts reject anything else), run `npm run diagrams`

@@ -9,7 +9,8 @@ import { SECTIONS } from './registry';
  * section), so it can match a URL. Every
  * source is not a live topic, every target is a live topic, and no target is
  * itself a source (no chain, so no cycle either). Redirects are never removed,
- * so this spec's four moves stay in the map.
+ * so this spec's four moves stay in the map, though a later merge can point one
+ * at another coding-agents topic (docs/specs/compact-catalog-format.md, design 3).
  *
  * The map is loaded inside the tests that need it, so the planted cases below
  * run (and show their own result) whether or not the module exists yet.
@@ -126,7 +127,7 @@ describe('the real redirect map (catalog-standard criterion 6)', () => {
     expect(redirectProblems(redirects, LIVE)).toEqual([]);
   });
 
-  it('maps each of the four moved ai-and-ml topics to coding-agents', async () => {
+  it('maps each of the four moved ai-and-ml topics to a live coding-agents topic', async () => {
     const redirects = new Map(await loadRedirects());
     for (const slug of [
       'context-is-a-budget',
@@ -134,7 +135,12 @@ describe('the real redirect map (catalog-standard criterion 6)', () => {
       'keeping-ai-native-docs-from-going-stale',
       'triaging-ai-code-review',
     ]) {
-      expect(redirects.get(`ai-and-ml/${slug}`), slug).toBe(`coding-agents/${slug}`);
+      const target = redirects.get(`ai-and-ml/${slug}`);
+      expect(target, slug).toMatch(/^coding-agents\//);
+      expect(LIVE.has(target!), `${slug} -> ${target}`).toBe(true);
+      // While the topic hasn't merged into another, its old URL reaches it.
+      const same = `coding-agents/${slug}`;
+      if (LIVE.has(same)) expect(target, slug).toBe(same);
     }
   });
 });

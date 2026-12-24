@@ -6,17 +6,17 @@ import {
   WORDS_PER_MINUTE,
 } from './reading-time';
 
-// docs/specs/catalog-standard.md, criterion 1: the catalog topics' budget is
-// its own constant, defined beside WORD_BUDGET.
-describe('CATALOG_WORD_BUDGET (catalog-standard criterion 1)', () => {
-  it('is 1,000 words', () => {
-    expect(CATALOG_WORD_BUDGET).toBe(1000);
+// docs/specs/compact-catalog-format.md, criterion 1: the catalog topics' budget
+// is its own constant, defined beside WORD_BUDGET.
+describe('CATALOG_WORD_BUDGET (compact-catalog-format criterion 1)', () => {
+  it('is 600 words', () => {
+    expect(CATALOG_WORD_BUDGET).toBe(600);
   });
 });
 
 // docs/specs/harness-follow-ups.md, criterion 1: the case studies' word budget
 // is defined once here. docs/specs/case-study-template-3.md, criterion 1: it is
-// ten minutes' worth of reading, and the catalog's stays 1,000.
+// ten minutes' worth of reading, and the catalog's own budget doesn't change it.
 describe('WORD_BUDGET (harness follow-ups criterion 1; case-study-template-3 criterion 1)', () => {
   it('is ten minutes at the read-time rate: 2,300 words', () => {
     expect(WORDS_PER_MINUTE).toBe(230);

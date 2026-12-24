@@ -11,32 +11,29 @@ request is this skill's argument). Why each stage is shaped this way is in
 
 **Non-negotiable rules, enforced at every stage below, not just described:**
 
-1. The agent that writes tests never implements. The agent that implements
-   never edits a test file. The agent that reviews never writes code. Each
-   is a **separate, fresh** `Agent` call — never a `fork`
-   ([why](../../../docs/SDLC.md#why-a-fresh-agent-never-a-fork)).
-2. After the test-writing stage and after the implementation stage, you
-   (the orchestrator) verify the rule held by running the gate checks
-   yourself (`git status`, the test-lock check) — not by trusting the
-   subagent's self-report.
+1. The agent that writes tests never implements, and the agent that reviews
+   never writes code. Each is a **separate, fresh** `Agent` call — never a
+   `fork` ([why](../../../docs/SDLC.md#why-a-fresh-agent-never-a-fork)). You
+   implement, triage and fix, and never edit a locked file.
+2. After the test-writing stage and after implementing, run the gate checks
+   (`git status`, the test-lock check) yourself. A subagent's self-report, or
+   your own memory of what you changed, is not a gate.
 3. Never commit or push without the user's explicit go-ahead — this pipeline
    ends at "ready to commit," not at "committed."
 
-Only the test-writer, implementer and reviewer run as separate fresh agents,
-plus single-purpose extras when a stage calls for one (a finding triager in Stage 4, a
-fixer in 4a, a process-edit reader in Stage 6). Spec stays with you and the
-user; docs stay with the implementer. Add no other worker agent without a
-specific bias it would prevent. Tell every agent to run tests and checks in
-the foreground: one that backgrounds a run and waits on it can stall without
-ever reporting.
+Only the test-writer, the reviewer, Stage 6's process-edit reader and an eval's
+own agents run as agents. Everything else is yours: spec, implementation, docs, finding triage
+and fixes. A fresh agent re-reads what you already know, so add no other
+without a specific bias it would prevent. Tell every agent to run tests and
+checks in the foreground: one that backgrounds a run and waits on it can stall
+without ever reporting.
 
-**Splitting a role.** A role can run as several agents when its content files
-are more than one agent can read in full. One owner agent does all the role's
-code, doc and UI work on the full diff plus its share of the content; each
-extra agent gets the spec, docs/NON_NEGOTIABLES.md and only its own content
-files, and never sees another role's work. The stage's gate runs once, after
-all finish. Stage 4a's rounds and cap count for the whole stage, and a round's
-fixes go to one fixer. Don't split small work just to finish sooner.
+**Splitting the review.** When a change has more content files than one agent can
+read in full, one owner reviewer takes the full diff plus its share of the
+content; each extra reviewer gets the spec, docs/NON_NEGOTIABLES.md and only
+its own content files. Stage 4a's rounds and cap count for the whole stage.
+Don't split small work just to finish sooner. If the content to edit won't fit
+in your own context, split the work across sessions through the spec.
 
 ## Stage 0 — Scope the request
 
@@ -100,8 +97,8 @@ Use `EnterPlanMode`, explore the relevant code yourself, and use
 `ExitPlanMode` for approval. **Once approved**, save the spec as
 `docs/specs/<slug>.md` (kebab-case), and run `npx prettier --write` on it
 after every edit (here, `## As built`, `## Review decisions`), since each
-`verify` runs `format:check` over it. Stages 2–4 get this file, never your
-exploration or reasoning.
+`verify` runs `format:check` over it. The Stage 2 and
+Stage 4 agents get this file, never your exploration or reasoning.
 
 ## Stage 2 — Tests first (red)
 
@@ -143,8 +140,7 @@ this instruction, close to verbatim:
 ```bash
 git status --porcelain -uall    # every changed path is a test file, a fixture, package.json's test* scripts and verify steps, or a script the spec assigned
 npm run test:run                # the new or edited tests for the new behavior must actually fail
-npm run typecheck               # every error is a name the spec introduces but nothing implements yet; any other error fails the gate
-npx prettier --check <changed test and fixture files> && npx oxlint --deny-warnings <changed test files>   # no later stage may fix a locked file
+# then every other verify step, as "Before every snapshot" below says; no later stage may fix a locked file
 ```
 
 If an implementation file changed, or a new test passes immediately or is red
@@ -155,8 +151,13 @@ existing test only has to fail if the edit encodes the new behavior.
 
 A content fixture ships as real content, so it meets the Writing Standard.
 Once locked, only a Stage 2 re-run may change it (a prose finding about it
-goes to Stage 4a's test-writer, not its fixer). Lock the tests, naming every
-fixture the test-writer created or changed:
+goes to Stage 4a's test-writer). **Before every
+snapshot**, here and in later re-runs, run each `verify` step up to and including
+`test:run` as its own command: the chain stops at its first failure, so an
+expected one hides whatever comes after it. Only the new tests may fail, plus
+type errors for names the spec or finding introduces.
+
+Then lock the tests, naming every fixture the test-writer created or changed:
 
 ```bash
 npm run check:test-lock -- --snapshot [fixture paths...]
@@ -165,42 +166,37 @@ npm run check:test-lock -- --snapshot [fixture paths...]
 The Stage 3, 4a and 5 gates compare against it; only a fresh test-writer's
 change re-takes it.
 
-**Re-running after Stage 3 has started** (the implementer reported a wrong
-test): give a fresh test-writer Stage 2's instruction plus the report, scoped
-to the tests it names. Gate:
+**Re-running after Stage 3 has started** (a test looks wrong): you want the
+tests to pass, so you don't decide this. Give a fresh test-writer Stage 2's
+instruction, the failing output and the spec line it contradicts (not your
+proposed fix), scoped to the tests you name, and tell it to keep any test the
+spec supports. If it keeps the test, implement to it or ask the user. Gate:
 
 ```bash
-git status --porcelain -uall   # before and after the re-run: no implementation file may change
+npm run review:diff      # saved before and after the re-run: only the named tests and fixtures differ
 npm run check:test-lock -- --verify   # lists exactly what the re-run changed
-npm run format:check && npm run lint   # no later stage may fix a locked file
+# then every verify step, as "Before every snapshot" says
 ```
 
-Every listed path must be one the report named (or a fixture it depends on);
-a corrected test needn't fail. Re-take the snapshot and run Stage 3's gate.
-Green, and the earlier implementer's report covers its docs and any spec
-deviations: go on to Stage 4. Otherwise spawn a **fresh** implementer, which
-counts toward Stage 3's cap of 2. Cap: **2 re-runs per feature**; a third wrong-test report goes
+Every listed path must be one you named (or a fixture it depends on);
+a corrected test needn't fail. Re-take the snapshot, note the
+changed test in the spec's `## As built`, then carry on with Stage 3. Cap: **2 re-runs per feature**; a third wrong test goes
 to the user as a spec problem.
 
 ## Stage 3 — Implementation (green) + docs
 
-Spawn another **fresh** `general-purpose` agent with the spec and the failing
-test files' paths and content (ground truth). Instruction, close to verbatim:
+Implement the spec yourself until the failing tests pass. Work from the saved
+spec and the test files, not from memory of the planning.
 
-> Implement the spec above so the failing tests listed pass. Do not edit,
-> delete or add any file `npm run check:test-lock` locks (its header in
-> `scripts/check-test-lock.mjs` lists them: every test file and vitest snapshot,
-> the test runners' and the lock's own scripts and config, every ignore rule) or these fixture files: <the fixture paths
-> locked in Stage 2, or "none">. A check will fail if any of them changes. If
-> a test looks wrong or is too slow to run, or the spec is ambiguous in a way
-> that blocks you, stop and report it instead of changing the test or adding
-> app code to work around it.
-> Update any doc this change makes stale (`CLAUDE.md`, `README.md`, `docs/`,
-> `.claude/skills/`, `evals/`) if it adds or changes a convention future
-> work should follow — most changes
-> won't need every file touched, update only what actually changed.
-> Run `npm run verify` (the whole chain; docs/verification.md explains each
-> check) yourself before reporting done.
+- Don't edit, delete or add any file `npm run check:test-lock` locks (its header
+  in `scripts/check-test-lock.mjs` lists them: every test file and vitest
+  snapshot, the test runners' and the lock's own scripts and config, every
+  ignore rule) or a fixture locked in Stage 2. If a test looks wrong or is too
+  slow to run, re-run Stage 2 as above; don't add app code to work around it.
+- If the spec is ambiguous in a way that blocks you, ask the user.
+- Update any doc this change makes stale (`CLAUDE.md`, `README.md`, `docs/`,
+  `.claude/skills/`, `evals/`) if it adds or changes a convention future work
+  should follow. Update only what actually changed.
 
 **Gate** (not `git diff`, which misses untracked files and staged edits):
 
@@ -210,13 +206,12 @@ npm run verify
 ```
 
 A lock failure: stop and surface it to the user; don't judge the edit
-yourself. Only `verify` red: send its output and the spec to a fresh
-implementer, cap **2**, then the user. A reported wrong test: don't fix it
-yourself; re-run Stage 2 as above, then this gate.
+yourself. Only `verify` red: fix it, at most **2** more attempts at the gate,
+then the user.
 
 Also:
 
-- **Keep the spec truthful.** If the report shows a deviation from the spec (a
+- **Keep the spec truthful.** If you deviated from the spec (a
   different mechanism, a changed signature, a behavior the tests forced), add
   an `## As built` section listing each and why; leave the original text.
 - **See any new guard fail.** For a new regression guard (a `scripts/`
@@ -225,7 +220,7 @@ Also:
   scratchpad) and confirm it exits non-zero. Its planted cases belong in the
   guard's own locked test file (Stage 2's instruction says which file):
   Stage 2 wrote them if the spec planned the
-  guard; otherwise report it and re-run Stage 2 for them before this gate
+  guard; otherwise re-run Stage 2 for them before this gate
   passes.
 - **Run the listed mutations.** Run each mutation Stage 2 listed for code
   that didn't exist then, the same way; a remaining test must fail on it, or
@@ -238,7 +233,7 @@ isn't independent (fine ad hoc, outside this pipeline). Spawn a **fresh**
 `general-purpose` agent (never `fork`) with only the spec, the path of
 [docs/NON_NEGOTIABLES.md](../../../docs/NON_NEGOTIABLES.md) and the full diff
 from `npm run review:diff` (`git diff HEAD` omits new files) — no exploration,
-subagent reports or framing of yours. Instruction, close to verbatim:
+implementation notes or framing of yours. Instruction, close to verbatim:
 
 > Review the diff below against the spec above, adversarially — assume
 > nothing in it is correct until you've checked it yourself. Read
@@ -280,13 +275,12 @@ subagent reports or framing of yours. Instruction, close to verbatim:
 > edit any code in the working tree — review only. Report findings ranked by severity, or say
 > explicitly that you found nothing worth flagging.
 
-No findings, or only cosmetic ones the user would wave through → Stage 5.
+No findings, or only cosmetic ones → Stage 5, listing the cosmetic ones you
+skipped in the handoff.
 Findings already there before this diff → the Stage 5 list. Other real
 findings → finding triage.
 
-**Finding triage, before any fix.** Spawn a **fresh** `general-purpose` agent
-in the implementer role (not the reviewer, not you; never `fork`) with the
-spec, the findings and `npm run review:diff`. Instruction, close to verbatim:
+**Finding triage, before any fix.** Do it yourself, to this standard:
 
 > For each finding below, confirm or dispute it with evidence from the
 > current repo: does the input or shape it describes occur in real files,
@@ -300,7 +294,7 @@ spec, the findings and `npm run review:diff`. Instruction, close to verbatim:
 > and line, or the command and its output, for each. Do not edit any file in
 > the working tree.
 
-You assign each finding one outcome from the triager's evidence, weighing
+Assign each finding one outcome from that evidence, weighing
 impact × likelihood, not history alone (a severe-if-unlikely class such as
 XSS, data loss or money created isn't dismissed because it hasn't happened
 yet):
@@ -318,10 +312,11 @@ names a check or vector table, e.g. #6), and only the user can waive it, by
 amending that file. For security, reachable means reachable under the threat
 the line names, not by today's content.
 
-You may not Reject or Known-limit a finding the triager confirmed reachable
-without asking the user. A finding is contested when the triager disputes one
-the reviewer rated High, or you want to overrule the triager; a contested
-finding that costs real work goes to the user. Record each Reject and Known
+You wrote the code under review, so waving a finding off takes more than your
+own word. You may not Reject or Known-limit a finding you confirmed reachable
+without asking the user. To Reject a High or Medium, or call it theoretical,
+send the reviewer your evidence (`SendMessage`); if it withdraws the finding, that is a Reject; if it stands by it, the user
+decides. The exchange isn't a fix round. Record each Reject and Known
 limitation in the spec under `## Review decisions`, one line each with its
 reason; the re-review gets that list, and the PR description repeats it.
 
@@ -334,10 +329,10 @@ Up to **2 rounds**, each in this order:
    Stage 2's instruction scoped to those findings; each test must fail for the
    finding's reason and exercise real output (the rendered page, the real
    file, the real CSS), not a re-implementation of it. Gate it like the Stage 2
-   re-run (no implementation file in `git status --porcelain -uall`;
-   `check:test-lock -- --verify` lists only those tests or fixtures), then
-   re-take the snapshot. Any other change to a locked file goes here too,
-   since a fixer may not touch one: prose in a fixture, or a locked script
+   re-run, every `verify` step included, then re-take the snapshot. Another
+   failure goes to a fresh test-writer, at most **2** times a round, then to the
+   user. Any other change to a locked file goes here too,
+   since you may not touch one: prose in a fixture, or a locked script
    (the lock's own, a runner). For a script, the brief names it as allowed;
    the test-writer adds the planted case to that guard's test file (Stage 2's
    instruction says which file), shows it failing, then edits the script, and the gate accepts the script in
@@ -347,15 +342,12 @@ Up to **2 rounds**, each in this order:
    lacks a case that one of them accepts or rejects, it adds that case too;
    those cases needn't fail, since they exist so a fix to one rule can't
    quietly break another.
-2. A **fresh** `general-purpose` fixer (not the Stage 3 agent) gets the
-   findings, the spec and any new tests: "Fix these findings. Do not edit,
-   delete or add any locked file (the same list as Stage 3's instruction)."
-   Stage 3's gate.
+2. Fix the findings yourself, under Stage 3's rules and gate.
 3. Re-run the review and finding triage on a fresh `npm run review:diff`.
    If every change this round is prose in `src/content/**/*.md`,
    `src/system-design/case-studies/*.md` or a doc that isn't a `SKILL.md`,
    and no fixture or locked file changed, save `npm run review:diff` before
-   the fixer runs; the fresh reviewer then gets Stage 4's brief with the
+   you fix; the fresh reviewer then gets Stage 4's brief with the
    fixed findings and each changed paragraph, before and after, in place of
    the full diff, confirms each fix holds or names what it broke, and raises
    nothing new.

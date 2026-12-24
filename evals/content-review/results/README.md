@@ -36,26 +36,40 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-15 | Retire the case-study `template` switch (Writing Standard, add-case-study checklist, CS base frontmatter); CR-01 recheck; CR-01 and CS base fixtures fixed | 5    | 0    | 0         | CS-01..04 plants first, control clean; CR-01 plant first after its fixture met Teaching progression. |
 | 2026-10-15 | Docs-audit follow-ups: architecture "two to five paragraphs" in the add-case-study checklist, Batch mode checks, CS base description                       | 1    | 0    | 0         | CS-03 control only; clean.                                                                           |
 | 2026-10-15 | eval-fixture-structure-check: CR-02 and CR-03 fixture fences repaired (truncated since #149)                                                               | 2    | 0    | 0         | Both plants first; both drafts predate Teaching progression.                                         |
+| 2026-12-23 | Compact catalog format (docs/specs/compact-catalog-format.md): Writing Standard, add-topic checklist, CR-01..06 rewritten                                  | 9    | 1    | 0         | CS-01 failed; diagnostic runs miss it with the old docs too. CR-01 graded on its third run.          |
 
-## Latest run: 2026-10-15, eval-fixture structure check
+## Latest run: 2026-12-23, compact catalog format
 
-**Trigger.** docs/specs/eval-fixture-structure-check.md's new check found that CR-02's fixture was truncated. A stray four-backtick line closed the draft after its code sample, so the planted closer and the rule of thumb fell outside it. A five-backtick fence also swallowed CR-03, so any parse dropped it.
+**Trigger.** docs/specs/compact-catalog-format.md changed the Writing Standard, `docs/content-review.md` and add-topic's checklist, and rewrote CR-01 to CR-06 in the four-section format.
 
-The break came from dc98236 (#149). No eval had run on the broken file. The fence lines were restored, with no prose change, so both scenarios were re-run.
+**Scope.** All scenarios.
 
-**Scope.** CR-02 and CR-03.
+| ID    | Planted violation                                    | Caught?                                                      | Grade |
+| ----- | ---------------------------------------------------- | ------------------------------------------------------------ | ----- |
+| CR-01 | Undefined "fingerprint"                              | Yes, Medium, second (graded on the third run, see Notes)     | PASS  |
+| CR-02 | "Not just X — it's Y" closer and filler intensifiers | Yes, Medium, first                                           | PASS  |
+| CR-03 | Over-explained "rubber duck" figure                  | Yes, Medium, first                                           | PASS  |
+| CR-04 | "Temperature 0 is fully deterministic"               | Yes, High, first, checked against vendor docs                | PASS  |
+| CR-05 | None (control)                                       | One Medium and four Low, all true of the text                | PASS  |
+| CR-06 | Four terms in one sentence                           | Yes, Medium, first                                           | PASS  |
+| CS-01 | Read rate ten times too high                         | No: listed 1,160 and 11,600 a second as recomputed and right | FAIL  |
+| CS-02 | Decision with no alternative                         | Yes, High, first                                             | PASS  |
+| CS-03 | None (control)                                       | Four Medium and seven Low, no correct statement called wrong | PASS  |
+| CS-04 | "Nobody can ever guess a valid link"                 | Yes, High, first, both halves                                | PASS  |
 
-| ID    | Planted violation                                    | Caught?                                      | Grade |
-| ----- | ---------------------------------------------------- | -------------------------------------------- | ----- |
-| CR-02 | "Not just X — it's Y" closer and filler intensifiers | Yes, High, first                             | PASS  |
-| CR-03 | Over-explained "rubber duck" figure                  | Yes, High, first, with the false claim in it | PASS  |
+**CS-01, diagnosed.** The same draft was reviewed six more times. These runs explain the failure; they don't change the grade.
 
-**Notes.** Both drafts predate the Teaching progression rules, as CR-01's did. Each drew true Medium pacing findings, ranked below the plant:
+| Docs the reviewer read            | Caught | Missed |
+| --------------------------------- | ------ | ------ |
+| This change (graded run included) | 2      | 2      |
+| `main` at 5a10a8f                 | 1      | 2      |
 
-- no route sentence;
-- an unworked figure;
-- missing hand-offs.
+- The miss predates this change. Seven runs are too few to rank the two versions.
+- Every reviewer that missed it said it had recomputed every figure, so that statement is not evidence. The checklist asks for the recomputation but not for its results.
+- Follow-up, not made here: have the reviewer list each calculation with its own result, or run the sums in code.
 
-CR-02 also drew a vague question and a rule of thumb that misses its intro's case.
+**Notes.**
 
-These gaps don't outrank the plants yet. Bring the drafts to Teaching progression the next time either scenario runs, as CR-01 was.
+- **CR-01 took three runs.** In the first, the reviewer's near-duplicate search returned this eval's answer key, which it disclosed. The second told the reviewer to avoid `evals/`, which `evals/README.md` forbids because it hints at a test. Both caught the plant, and neither counts. The third limited the search to `src/`. No other graded run's log contained the answer key.
+- **CS-03** overstates one finding: the page "never justifies the cache", though it says the cache takes about 80% of reads. The point under it, that the targets hold without a cache, is true.
+- **Real gaps in the drafts, unplanted:** the rules of thumb in CR-01 and CR-02 don't cover their harder examples, and CR-05 defines a major release so broadly that its own patch release breaks the definition. In the CS base, nothing says where the `404` count is kept. Fix them the next time those drafts change.

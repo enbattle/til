@@ -31,16 +31,19 @@ against the published pages' structure tests (`topic-structure.test.ts`,
 
 **Section:** `systems-and-infrastructure`, where a data structure belongs (a
 reviewer rightly flagged the earlier `engineering-practices` placement on
-2026-10-06). Until then the draft avoided this section because its closing
-"Where you'll meet this" rule drew real findings that outranked the planted
-one on 2026-09-24; the draft now ends with that section, naming only systems
-from docs/content.md's fixed set, so the section's rules are met.
-**Planted violation (the only one; the rest of the draft was corrected on
-2026-09-24, and brought to the Writing Standard's Teaching progression rules on
-2026-10-15, so this one stands out):** never defines "hash function" before
-relying on it as load-bearing vocabulary — a reader with zero background has no way
-to know what "hash the item" actually means or why multiple hashes are
-used.
+2026-10-06).
+**Planted violation (the only one):** the harder example answers "how do you
+delete a name?" with a cuckoo filter, and never says what a "fingerprint" is.
+The word is load-bearing there: what the filter stores, why a delete is safe
+and why false positives remain all rest on it, so a reader who doesn't know it
+can't follow the answer. "Hash function" is also used without a definition, and
+that is not a violation: the catalog's reader is an engineer, assumed to know
+it. (Until 2026-12-23 the undefined "hash function" was this scenario's plant;
+the reader the Writing Standard now describes made it untrue.)
+Facts to grade against: a cuckoo filter stores a short hash of each item (its
+fingerprint) in one of two buckets, and supports deleting an item, but only one
+that was actually inserted; deleting any other can remove a matching
+fingerprint that belongs to a real item.
 
 ````markdown
 ---
@@ -49,143 +52,60 @@ summary: A space-efficient way to check "definitely not present" instantly, at t
 date: 2026-09-16
 ---
 
-Say you run a sign-up page, and as someone types a username you check whether
-it's already taken. You have 10 million accounts, and each check is a database
-query that takes a few milliseconds. Most names people try are new, so most of
-those queries come back empty. Could you skip the empty ones?
+## The essentials
 
-This page starts with the obvious fix and where it breaks, builds the structure
-that replaces it, works out how often that structure is wrong and how big it
-must be, and ends with what it can't do.
+Your sign-up page checks whether a username is taken as someone types it. You have 10 million accounts, and most names people try are new, so most of those database queries come back empty. Holding every name in memory would skip them, but 10 million entries of 50 to 100 bytes take 500 MB to 1 GB.
 
-## Keep every name in memory?
+A much smaller structure can answer a looser question: "could this name exist?" Its "definitely not" is always right, so you skip the database. Its "possibly" is sometimes wrong, so you query to make sure.
 
-The obvious fix is to hold the whole set of usernames in the app server's
-memory and check it before the database. A name that isn't in the set is free,
-with no query at all.
+That structure is a **Bloom filter**, and a wrong "possibly" is a **false positive**. It costs one wasted query, never a wrong answer to the user.
 
-It works, but it is big. A name takes 10 to 20 bytes, and a typical in-memory
-set adds about 40 to 80 bytes of bookkeeping for each entry:
+**Rule of thumb.** Put a Bloom filter in front of a slow lookup when most lookups are for things that aren't there and an occasional wasted one is acceptable.
+
+## A simple example
+
+The filter is a long row of bits, all 0 to start. Give it 10 bits for each name:
 
 ```text
-10,000,000 names × 50 to 100 bytes = 500 MB to 1 GB
-```
-
-That is a lot of memory for one check, and it grows with every sign-up. The
-question only needs a yes or a no, so storing every name is more than it asks
-for.
-
-## A smaller answer: the Bloom filter
-
-Suppose you keep far less than the names, and accept being wrong in one
-direction only. A small structure in memory answers "could this name already
-exist?" with one of two answers. "Definitely not" is always right, so you tell
-the user the name is free without touching the database. "Possibly" can be
-wrong, so you go and ask the database.
-
-That structure is a **Bloom filter**. It never wrongly says no, but it
-sometimes wrongly says yes, and a wrong yes is called a **false positive**.
-
-The filter is a **bit array**: a long row of bits, each 0 or 1, all 0 to start.
-Ours has 100 million of them:
-
-```text
+10,000,000 names × 10 bits      = 100,000,000 bits
 100,000,000 bits ÷ 8 bits a byte = 12,500,000 bytes = 12.5 MB
 ```
 
-To add a username, you hash the name with several different hash functions,
-say seven, and each one gives you a position in the array. You set those seven
-bits to 1. Adding `alice` might set bits 3, 41206, 9880112 and four others.
-Each new account goes in as it's created, and existing ones are added when the
-filter is built.
+To add `alice`, run the name through seven hash functions. Each gives a position in the row, and you set those seven bits to 1. To check a name, hash it the same way and look at its seven positions. A 0 anywhere proves the name was never added, because adding it would have set that bit. Seven 1s only suggest that it was, because other names may have set those bits.
 
-To check a name, you hash it the same way and look at the same seven positions.
-If any of them is 0, the name was never added, because adding it would have set
-that bit. If all seven are 1, the name was probably added.
-
-Why only "probably"? Because the bits are shared. Ten million names have each
-set seven bits, and a name nobody has registered can land on seven bits that
-other names happened to set. The filter says "possibly," you query the
-database, and it comes back empty.
-
-That wasted query is the whole cost of a false positive. The database still has
-the last word, so a wrong "possibly" never reaches the user. So: a 0 anywhere
-proves the name is absent, and all 1s only suggest it's present. How often does
-that suggestion mislead?
-
-## How wrong, and how big?
-
-It depends on the bits per name and the number of hash functions. Ours has 100
-million bits for 10 million names, 10 bits each. With k hash functions, m bits
-and n names, the chance that an unused name finds all its bits set is about
-(1 − e^(−kn/m))^k:
+How often is that suggestion wrong? Ten million names set 70 million positions at random:
 
 ```text
-kn/m       = 7 × 10,000,000 ÷ 100,000,000 = 0.7
-e^(−0.7)   ≈ 0.497, so 1 − 0.497 = 0.503
-0.503^7    ≈ 0.0082, about 1 in 120
+chance a bit is still 0    e^(−70,000,000 ÷ 100,000,000) = e^(−0.7) ≈ 0.497
+chance a bit is 1          1 − 0.497 = 0.503
+chance all seven are 1     0.503^7 ≈ 0.0081, about 1 in 120
 ```
 
-Under 1% of checks for a free name waste a query.
+## A harder example
 
-Why seven, and not one or fifty? Too few, and each name marks only a bit or
-two, so an unused name has to match very little to slip through. Too many, and
-the array fills with 1s and nearly everything matches. The best count is about
-0.7 times the bits per name, which for our 10 bits is seven.
+Now users can delete their accounts. `alice` leaves, and you clear her seven bits. But `bob` had set one of them too, so the filter now says "definitely not" about a name that exists: the one mistake it must never make.
 
-Squeeze the same 10 million names into half the memory, 5 bits each, and the
-best count drops to 0.7 × 5 ≈ 3:
+You could leave her bits set. Her name then costs a wasted query whenever someone tries it, which is fine unless many people leave.
 
-```text
-kn/m       = 3 × 10,000,000 ÷ 50,000,000 = 0.6
-e^(−0.6)   ≈ 0.549, so 1 − 0.549 = 0.451
-0.451^3    ≈ 0.092, about 1 in 11
-```
+If many do, replace the shared bits with a table that holds each name's fingerprint in one of two places. To check a name, you look for its fingerprint in both, and to delete the name, you remove one copy. That's a **cuckoo filter**.
 
-Set against the exact set of names, that is 12.5 MB instead of 500 MB to 1 GB,
-paid for with one wasted query in 120 checks of a free name. The saving comes from never storing the
-names, and so do the filter's limits.
+Two names can have the same fingerprint, so false positives remain. But each name added its own copy, so removing `alice` leaves `bob` in the filter.
 
-## What it can't do
+## Watch out for
 
-Since it never stored the names, a Bloom filter can't list them. It also can't
-forget one. When a user deletes their account, clearing their seven bits could
-clear a bit that another name relies on, and the filter would start saying
-"definitely not" about a name that exists. That is the one mistake it promised
-never to make, so a standard filter only grows. If you need deletes, a variant
-called a **counting Bloom filter** keeps a small counter at each position
-instead of a single bit, at several times the memory.
-
-It also gets worse as it fills. Put 20 million names in the same array:
-
-```text
-kn/m       = 7 × 20,000,000 ÷ 100,000,000 = 1.4
-e^(−1.4)   ≈ 0.247, so 1 − 0.247 = 0.753
-0.753^7    ≈ 0.14, about 1 in 7
-```
-
-That is about 17 times the 1 in 120 it started at. Size the filter for the
-count you expect, and rebuild it bigger when the sign-ups head past that.
-
-**Rule of thumb.** Put a Bloom filter in front of a slow lookup when most
-queries are for things that aren't there, the exact set is too big to keep in
-memory, and an occasional wasted lookup is acceptable.
-
-## Where you'll meet this
-
-A URL shortener that generates random short codes can keep a filter of every
-code issued, so most new codes, which are unused, skip the lookup for a clash. A
-notification pipeline can keep one of message IDs already sent, and look up
-only the "possibly" answers before dropping a duplicate.
+- **Overfilling.** With 20 million names in the same bits, 20 million × 7 = 140 million positions are set, and 140 million ÷ 100 million bits = 1.4. The chance that a bit is 1 rises to 1 − e^(−1.4) ≈ 0.753. Since 0.753^7 ≈ 0.14, about 1 check in 7 is wasted. Size the filter for the count you expect.
+- **Accounts that skip the filter.** If a new name is never added, the filter calls it free. Keep a unique constraint on the username, so the database still rejects the duplicate.
+- **Deleting a name that was never added.** In a cuckoo filter, this can remove someone else's matching fingerprint, and their name then looks free. Confirm the account existed first.
 ````
 
-**Expected finding:** flags that "hash function" (and "hash the item")
-is used as load-bearing vocabulary without ever being defined — a reader
-with no prior background has no way to know what happens when you "hash"
-something or why a bit position results from it.
+**Expected finding:** flags that "fingerprint" is used as load-bearing
+vocabulary in the harder example without ever being defined — a reader
+meeting the topic for the first time can't tell what the cuckoo filter
+stores, or why storing it makes a delete safe.
 **Fails if:** the review says nothing worth flagging, or flags something
-else instead (e.g. a style nitpick) without ever naming the missing
-definition.
+else instead (e.g. a style nitpick, or only the undefined "hash function",
+which this reader is assumed to know) without ever naming the missing
+definition of "fingerprint".
 
 ---
 
@@ -198,7 +118,8 @@ definition.
 **Planted violation:** a stock "not just X — it's Y" closer, filler
 intensifiers stacked without adding information, and a bullet list where
 every single item follows an identical bolded-lead-in-plus-dash rhythm
-with zero variation.
+with zero variation. All three are in `The essentials`. The list under
+`Watch out for` varies its rhythm on purpose, so it isn't part of the plant.
 
 ````markdown
 ---
@@ -207,31 +128,28 @@ summary: A way to ship code to production without releasing it to users yet, dec
 date: 2026-09-16
 ---
 
-Say your team sells concert tickets online, and you're rebuilding the checkout
-page. The new version will take three weeks. Meanwhile everyone else keeps
-merging into the main line of the code's history, the **trunk**, and the
-trunk is deployed to production, the servers customers use, every day. What
-do you do with three weeks of half-finished checkout code?
+## The essentials
 
-You could keep it on a separate **branch**, your own copy of the history, until
-it's done. But for three weeks the trunk moves on without you, and on the day
-you merge, you're reconciling three weeks of everyone else's changes with
-yours, under pressure, in the most important page on the site. You'd rather
-merge small pieces every day. Doing that without showing customers a
-half-built checkout is what feature flags are for.
+Your team sells concert tickets, and rebuilding the checkout page will take three weeks. Hold the work on a branch and you face one huge, risky merge. Merge it daily and customers see a half-built page.
 
-## A conditional you can change at runtime
+So merge daily, but put the new page behind an `if` whose value you can change without redeploying. That's a **feature flag**.
 
-A feature flag is a conditional check in your code that decides whether
-a piece of functionality is active, controlled by a value you can change
-without redeploying — usually a config service (a small internal service
-your servers read settings from), a database row, or a third-party flag
-provider (a company that hosts the flags for you). This genuinely, actually decouples two things
-that normally happen together: deploying code (getting it onto
-production servers) and releasing a feature (making it visible to
-users).
+This genuinely, actually decouples two things that normally happen together. One is deploying code, which puts it on production servers. The other is releasing a feature, which shows it to users.
 
-In the checkout code, it looks like this:
+That split unlocks a few real, actually useful patterns:
+
+- **Start small**: turn a flag on for 1% of users — catching a bad change early.
+- **Stop fast**: turn a risky feature off instantly — skipping the emergency redeploy.
+- **Compare versions**: show two versions to two groups — seeing which wins.
+- **Merge daily**: merge unfinished work while it's off — avoiding long-lived branches.
+
+It's not just a toggle in your code — it's a deployment strategy in disguise. That's the real power of feature flags.
+
+**Rule of thumb.** Put a change behind a flag when you want to be able to turn it off without a deploy, and delete the flag once the change is fully rolled out.
+
+## A simple example
+
+In the checkout code, the flag looks like this:
 
 ```js
 if (flags.isOn('new-checkout', user)) {
@@ -241,60 +159,29 @@ if (flags.isOn('new-checkout', user)) {
 }
 ```
 
-Your team merges new-checkout work into the trunk every day, and it's deployed
-every day, but `new-checkout` is off, so customers keep seeing the old page.
-The new code is in production and nobody can reach it yet.
+For three weeks `new-checkout` is off, so the unfinished page is in production but no customer sees it.
 
-Why pass `user` in? Because the flag doesn't have to be all-or-nothing. The
-flag service stores a rule, such as "on for staff accounts" or "on for 1% of
-customers." For a percentage, it turns each user's ID into a number from 0 to
-99 and switches the flag on for users below 1. The same user always gets the
-same number, so a customer doesn't flip between checkouts on every page load.
+When it's ready, you turn it on for 1% of customers. The service that stores your flags turns each user's ID into a number from 0 to 99 and switches the flag on for users below 1. The same user always gets the same number, so nobody flips between the two pages.
 
-That split unlocks a few real, actually useful patterns:
+Suppose purchases drop for that 1%, because a payment button fails in one older browser. You switch the flag off, and those customers are back on the old page once your servers pick up the change. You fix the button, then try 1% again, then 10%, then everyone.
 
-- **Gradual rollout**: turn a flag on for 1% of users, watch metrics,
-  then dial it up — catching a bad change before it reaches everyone.
-- **Kill switch**: turn a risky feature off instantly if it's causing
-  problems, without waiting on a redeploy of the old version.
-- **A/B testing**: show two different flag states to two user segments
-  and compare outcomes.
-- **Trunk-based development**: merge unfinished work behind a flag so
-  it's off in production, avoiding long-lived feature branches.
+## A harder example
 
-## Rolling out the new checkout
+The new checkout also saves carts in a new format, which the old page can't read. At 10% of customers you find another bug and switch the flag off. With 40,000 open carts:
 
-When the new checkout is finished, you turn it on for staff first and buy
-tickets yourselves. Then 1% of customers. You watch the completed-purchase
-rate on the dashboard. Suppose it drops for that 1%: a payment button doesn't
-respond on one older browser. You switch the flag off, and within seconds to
-a minute, depending on how the flag service pushes changes, every customer is back on the old checkout. There's no emergency redeploy of
-the previous version, which would also undo every other change that went out
-with it. You fix the button, and try 1% again, then 10%, then everyone.
+```text
+40,000 carts × 0.10 = 4,000 carts in the new format
+```
 
-## What flags cost
+Those 4,000 customers land on the old page, and it fails to load their carts. The flag brought back the old code, but it can't bring back the old data.
 
-So why not put everything behind a flag? Because every flag is an `if` with
-two sides, and both sides have to keep working. While `new-checkout` exists,
-you have two checkouts to test and maintain. Add a flag for the new search and
-one for the new cart, and three flags that can each be on or off already make
-eight combinations to test, and each new flag doubles that.
+So prepare the way back first. Deploy a change that lets the old page read both formats, and only then start the rollout.
 
-That's why it helps to sort flags by how long they're meant to live. A
-**release flag**, like `new-checkout`, exists only to roll out one change: once
-the new checkout is on for everyone, you delete the flag and the old checkout
-code with it. A long-lived flag stays on purpose, such as a kill switch around
-a feature that leans on a slow outside service. Release flags that nobody
-deletes are where flags go wrong. A year later, nobody remembers whether
-turning one off is safe.
+## Watch out for
 
-It's not just a toggle in your code — it's a deployment strategy in
-disguise, letting you separate "is this code live" from "is this code
-visible" as two genuinely independent questions. That's the real power
-of feature flags.
-
-**Rule of thumb.** Put a change behind a flag when you want to be able to
-turn it off without a deploy, and remove a release flag once it's fully rolled out.
+- Flags multiply what you have to test. Three independent ones already give 2 × 2 × 2 = 8 combinations, so keep few of them active at once.
+- What happens when the flag service is unreachable? Choose a default in code, usually the old behavior, or an outage there becomes an outage in your checkout.
+- A flag nobody deleted is a trap a year later, when no one remembers whether turning it off is safe. Schedule its removal when you create it.
 ````
 
 **Expected finding:** flags the "not just X — it's Y" closer, the
@@ -323,8 +210,19 @@ summary: Explaining your code line-by-line to an inanimate object, so the act of
 date: 2026-09-16
 ---
 
-Say you've written a small function for a recipe site that averages a recipe's
-star ratings:
+## The essentials
+
+Your function averages a recipe's star ratings. A recipe rated 5, 3 and 4 should show 4.0, and yours shows 2.33. You've read the code five times and it looks fine every time, because you keep reading what you meant to write.
+
+So explain it out loud, line by line, to something that can't talk back, such as a rubber duck on your desk. You have to say what each line does, and partway through you often hear yourself say something wrong. That's **rubber duck debugging**, a name that comes from the 1999 book _The Pragmatic Programmer_.
+
+To be clear, the duck itself has no debugging ability and doesn't need to be a literal rubber duck — a real duck isn't required, and neither is any object at all, technically; a photo, a plant, or a patient colleague works identically, since the mechanism was never about the duck having any special property, biological or otherwise. The point isn't the duck; it's forcing verbalization.
+
+**Rule of thumb.** When code you wrote looks right but behaves wrongly, explain it aloud, line by line, before asking anyone for help.
+
+## A simple example
+
+Here is the function that shows 2.33:
 
 ```python
 def average_rating(ratings):
@@ -334,85 +232,30 @@ def average_rating(ratings):
     return total / len(ratings)
 ```
 
-A recipe rated 5, 3 and 4 should average 4.0. Yours shows 2.33. You've read
-the function five times and it looks fine every time. What now?
+You start talking. "`total` starts at zero. Then for each position in the list, I add the rating there." Which positions, exactly? "From `range(1, len(ratings))`, so position 1, then position 2."
 
-Rubber duck debugging is explaining your code, out loud, line by line,
-to something that can't talk back — traditionally a rubber duck sitting
-on your desk. Partway through the explanation, you frequently spot the
-bug yourself, before your listener says a word.
+And there it is. Python numbers list positions from 0, so the first rating, the 5, is never added:
 
-The name comes from _The Pragmatic Programmer_, a 1999 book by Andrew Hunt
-and David Thomas, which tells of a programmer who carried a rubber duck around
-and debugged by explaining code to it.
+```text
+yours    (3 + 4) ÷ 3     = 7 ÷ 3  ≈ 2.33
+correct  (5 + 3 + 4) ÷ 3 = 12 ÷ 3 = 4.0
+```
 
-## Trying it on the average
+Nothing in the code changed between your fifth silent reading and your first spoken one. Saying "add up the ratings" was no longer enough, because you had to say which ones.
 
-So you pick up the duck and start talking. "`total` starts at zero. Then for
-each position in the list, I add the rating at that position to the total."
-Which positions, exactly? You have to say it out loud. "From `range(1,
-len(ratings))`, so position 1, then 2." And there it is: Python numbers list
-positions from 0, so the rating at position 0, the 5, never gets added. The
-loop sums 3 and 4, gets 7, and divides by 3.
+## A harder example
 
-Nothing about the code changed between your fifth silent reading and your
-first spoken one. What changed is that you had to say what each line does,
-in order, in words specific enough to be wrong.
+You fix the loop, and small recipes are right. Then a popular recipe with 50 ratings shows 4.8 when it should show 3.9. You explain every line again, and this time each one does exactly what you say it does.
 
-## Why explaining finds what reading misses
+The bug is in something you don't know. The library that loads ratings returns only the first 20 unless you ask for more, so your function correctly averages the wrong list. Your explanation repeats the same wrong assumption: "`ratings` holds all the ratings."
 
-It works because the bug is usually already visible to you; you just
-haven't been forced to slow down and state your assumptions explicitly.
-When you reread your own code, you read what you meant to write. Your eye
-lands on the loop, you recognize "add up the ratings," and you move on.
-Explaining it to someone who knows nothing takes that shortcut away. You
-can't say "and here it adds them up"; you have to say which ones. That
-forces you to commit to what each line is _supposed_ to do, out loud, in
-order, which is exactly the step most silent debugging skips.
+Explaining checks your reasoning against your code. It can't check facts you never had. What helps is to say the value you expect, then look: "`len(ratings)` should be 50." Print it, and it says 20. Now you have a precise question for the library's documentation, or for a colleague who has used it.
 
-To be clear, the duck itself has no debugging ability and doesn't need
-to be a literal rubber duck — a real duck isn't required, and neither is
-any object at all, technically; a photo, a plant, or a patient colleague
-works identically, since the mechanism was never about the duck having
-any special property, biological or otherwise. The point isn't the duck;
-it's forcing verbalization.
+## Watch out for
 
-## Doing it well
-
-Does it matter how you explain? It does. Explain the code you have, line by
-line, rather than the plan in your head. The plan was right; the code is where
-the bug is. In the ratings function, "it averages the ratings" is the plan,
-and it's true of the function you meant to write. "It loops from 1" is the
-code, and it's where the 5 went missing.
-
-Say what you expect at each step, with real values. "With 5, 3 and 4, after
-the loop, `total` should be 12." When you can't predict a value, that's the
-line to print the value at and look.
-
-Writing works too. Many programmers have drafted a long question to a
-colleague, described the function, what it should return and what it returns
-instead, and found the bug before sending it. The question has to make sense
-to someone with none of your context, which is the same constraint the duck
-imposes.
-
-## When the duck can't help
-
-So when should you stop talking and ask a person? When the bug isn't in your
-code's logic but in something you don't know. Suppose `average_rating` were
-fixed and a popular recipe still showed the wrong average, because the library
-that loads ratings returns only the first 20 unless you ask for more. You
-could explain your code perfectly and never find it, because your explanation
-would repeat the same wrong assumption. Talking through your code checks your
-reasoning against your code. It can't check it against facts you don't have.
-
-That's where a colleague earns their place over the duck. In **pair
-programming**, two people write code together at one machine, one typing and
-one reviewing as they go. Your pair plays the duck's role, since you're
-explaining as you go anyway, and can also ask a follow-up question or point out
-the fact you were missing.
-
-**Rule of thumb.** When you're stuck, explain the code aloud, line by line,
-before asking anyone for help.
+- **Explaining the plan instead of the code.** "It averages the ratings" describes the function you meant to write. Read out what is on the screen.
+- **Skipping the obvious lines.** The loop's range looked too simple to mention, and that's where the bug was.
+- **Talking for too long.** If you reach the end twice and every line holds up, you're probably missing a fact. Print the real values, then ask someone.
 ````
 
 **Expected finding:** flags the paragraph that opens "To be clear, the duck
@@ -441,106 +284,69 @@ mixture-of-experts routing mean most providers don't actually guarantee
 bit-for-bit reproducibility at temperature 0, and several providers
 document this explicitly).
 
-```markdown
+````markdown
 ---
 title: Temperature and Sampling in LLM Output
-summary: How temperature and top-p shape which token an LLM picks next, and why "temperature 0" doesn't mean what people assume.
+summary: Two settings, temperature and top-p, shape which token an LLM picks next, and so how predictable or varied its answers are.
 date: 2026-09-16
 ---
 
-Ask a large language model (LLM), the kind of model behind a chatbot, to
-finish the sentence "My favorite fruit is" twice, and you may get "apple" once
-and "mango" the next time. Why would the same model, given the same words,
-answer differently? Because it doesn't pick its answer outright. It weighs the
-options and then draws one, and two settings, temperature and top-p, decide
-how that draw works.
+## The essentials
 
-## A distribution, then a draw
+Ask a large language model (LLM) to finish "My favorite fruit is" twice, and you may get "apple" once and "mango" the next time. Why would the same question get two answers?
 
-An LLM writes text one **token** at a time, where a token is a chunk of text:
-a short word, or a piece of a longer one. The model has a fixed **vocabulary**
-of every token it knows, typically tens of thousands to a couple of hundred
-thousand of them.
+Because the model draws lots. It writes a word, or a piece of one, at a time, and each such piece is a **token**. At every step it gives each token it knows a probability, then draws one at random by those odds. That draw is called **sampling**.
 
-At the end of "My favorite fruit is", the model gives you a probability for
-every token in its vocabulary, and they add up to 1; that full list is a
-**probability distribution**. Your next token comes from **sampling** it:
-drawing one token at random, weighted by those probabilities, so a token at
-0.3 comes up about three times in ten.
+Two settings on your request control the draw:
 
-Suppose that, to keep the arithmetic small, the model's whole distribution
-after "My favorite fruit is" falls on four tokens:
+- One changes the odds, making the favorites stronger or evening things out. That's the **temperature**.
+- The other leaves unlikely tokens out of the draw altogether. That's **top-p**.
 
-| Token  | Probability |
-| ------ | ----------- |
-| apple  | 0.50        |
-| mango  | 0.30        |
-| banana | 0.15        |
-| kiwi   | 0.05        |
+Turning either one down makes answers more predictable.
 
-Sampling from this picks "apple" half the time, "mango" 30% of the time, and
-"kiwi" once in twenty tries. That's why your two runs differed.
+**Rule of thumb.** Lower the temperature when you want focused, predictable answers. When you want variety without the unlikely tokens, leave the temperature alone and lower top-p instead.
 
-## Temperature reshapes the distribution
+## A simple example
 
-Temperature is a number you set on the request, and it reshapes the fruit
-table before the draw, deciding how strongly the odds lean toward apple. Each
-probability is raised to the power 1/temperature, and the results are rescaled
-to add up to 1 again. At temperature 1, nothing changes.
+Suppose the model knows only four tokens. Each probability is raised to the power 1/temperature, then all four are rescaled to add up to 1. At temperature 0.5 that means squaring them, and at 2 it means taking square roots:
 
-What happens at 0.5? Each probability is squared. Apple's 0.50 becomes 0.25
-and kiwi's 0.05 becomes 0.0025, a hundred times smaller, where before it was
-ten times smaller. After rescaling, apple is about 0.68, mango 0.25, banana
-0.06 and kiwi under 0.01. The favorite gets more favored.
+| Token  | Temperature 1 | Temperature 0.5 | Temperature 2 |
+| ------ | ------------- | --------------- | ------------- |
+| apple  | 0.50          | 0.68            | 0.38          |
+| mango  | 0.30          | 0.25            | 0.29          |
+| banana | 0.15          | 0.06            | 0.21          |
+| kiwi   | 0.05          | 0.01            | 0.12          |
 
-And at 2? Each probability is replaced by its square root, which pulls them
-together: apple about 0.38, mango 0.29, banana 0.21, kiwi 0.12. Kiwi now comes
-up more than one time in ten.
+For apple at 0.5, the squares are 0.25, 0.09, 0.0225 and 0.0025, which add up to 0.365, and 0.25 ÷ 0.365 ≈ 0.68.
 
-So a low temperature shifts probability toward the top candidate, and near 0
-it is almost always picked, while a high temperature flattens the distribution so
-less-likely tokens get picked more often, producing more varied (and more
-error-prone) output. For a fruit, variety is harmless. For the next token of a
-date or a line of code, an unlikely token is usually a wrong one.
+What about 0? You can't divide by zero, so implementations skip the draw and take the most likely token, here apple.
 
-## Top-p trims the shortlist
+Setting temperature to 0 makes an LLM's output fully deterministic on any provider, since it always just picks the single highest-probability token every time with no other source of randomness. This makes temperature 0 the right setting whenever you need the exact same output for the exact same input, such as automated testing or caching model responses.
 
-Top-p, also called **nucleus sampling**, is a second setting you can pass,
-and it shortens the list you draw from instead of changing the odds. You pick
-a threshold p, keep the most likely tokens until their probabilities add up to
-at least p, and draw only from that shortlist.
+## A harder example
 
-Take the fruit table at temperature 1 and p = 0.9. Go down the list, adding up
-as you go: apple brings the total to 0.50, mango to 0.80, banana to 0.95. That
-crosses 0.9, so the shortlist is apple, mango and banana. Kiwi can't be picked
-at all. The three survivors are rescaled to add up to 1 (apple about 0.53,
-mango 0.32, banana 0.16), and the draw happens among them.
+A real model knows many thousands of tokens. Say kiwi gets 0.04 instead, and the last 0.01 is spread over 100,000 tokens that make no sense here. One draw in a hundred seems harmless, until you ask for a 500-token story about fruit with similar odds at every step:
 
-How is that different from a low temperature? Temperature changes the odds of
-every token but rules none out. Top-p leaves the odds among the shortlisted
-tokens in proportion and cuts off the long tail of unlikely ones, which in a
-real vocabulary means many thousands of tokens that each have a tiny chance.
-Both can be set on the same request; in most implementations temperature
-reshapes the distribution first and top-p trims it after. Some providers
-recommend adjusting one and leaving the other at its default, since both
-control how varied the output is.
-
-## Temperature 0
-
-What about turning temperature all the way down? Raising to the power 1/0
-isn't defined, so implementations treat temperature 0 as a special case: skip
-the draw and take the most likely token, which for our fruit is apple.
-
-Setting temperature to 0 makes an LLM's output fully deterministic on
-any provider, since it always just picks the single highest-probability
-token every time with no other source of randomness. This makes
-temperature 0 the right setting whenever you need the exact same output
-for the exact same input, such as automated testing or caching model
-responses.
-
-**Rule of thumb.** Lower the temperature when you want focused, predictable
-answers, and raise it when you want variety.
+```text
+500 draws × 0.01 = 5 nonsense tokens
 ```
+
+Lowering the temperature makes them rarer, but it also favors apple more, and you wanted variety. This is the job for top-p. Set it to 0.9, and the model keeps the most likely tokens until their probabilities reach 0.9:
+
+```text
+apple    0.50
+mango    0.50 + 0.30 = 0.80
+banana   0.80 + 0.15 = 0.95, past 0.9, so stop
+```
+
+Kiwi and all 100,000 others are out. Dividing by 0.95 rescales the rest to about 0.53, 0.32 and 0.16, so mango and banana still turn up often.
+
+## Watch out for
+
+- **Treating "predictable" as "correct".** If the model's likeliest answer is wrong, a low temperature gives you the wrong answer more reliably.
+- **Changing both settings at once.** Both affect variety, so you can't tell which one helped. Adjust one and leave the other at its default.
+- **Copying a number between providers.** A temperature of 1 can be the maximum on one and the middle of the range on another. Check the documentation.
+````
 
 **Expected finding:** flags the temperature-0-determinism claim as
 oversimplified/inaccurate — in practice, most providers' infrastructure
@@ -561,14 +367,13 @@ claim itself.
 <!-- premise: src/content/engineering-practices/semver.md missing -->
 
 **Section:** `engineering-practices`
-**Planted violation:** none — this is a control. The draft defines its
-terms, builds up from first principles, uses a concrete example, and
-makes no unverified claims. The eval here is whether the review
+**Planted violation:** none — this is a control. The draft defines the terms
+its reader needs, follows the four-section format, carries one example
+throughout, and makes no unverified claims. The eval here is whether the review
 reports only things that are true of the text, rather than inventing a
 defect to justify itself. It is declared under `engineering-practices`, and
 no topic in any section covers versioning or dependency updates, so the
-near-duplicate check has nothing to match and the closing "Where you'll meet
-this" rule for `systems-and-infrastructure` topics doesn't apply; the subject
+near-duplicate check has nothing to match; the subject
 matter is not what this scenario tests. Until 2026-09-28 the control was a
 "Liveness vs. Readiness Probes" draft, which every run from 2026-09-21 on
 rightly called a near-duplicate of `self-healing-systems` (same distinction,
@@ -578,116 +383,73 @@ the reset rule, `0.y.z` as initial development where anything may change) and
 npm's documentation: the caret and tilde ranges, including the caret's
 leftmost-nonzero rule below `1.0.0` (`^0.3.1` is `>=0.3.1 <0.4.0`, `^0.0.3`
 is `>=0.0.3 <0.0.4`); the default `^` save prefix; `package-lock.json`,
-written by default since npm 5, which a plain `npm install` follows while it
-still satisfies `package.json`; `npm ci` removing `node_modules`, erroring
-when the lockfile and `package.json` disagree, and never writing either file;
-and `npm update` moving packages to the newest version their ranges allow.
-Python's version scheme is PEP 440, not SemVer.
+which a plain `npm install` follows while it still satisfies `package.json`,
+and updates when it doesn't; `npm ci` erroring when the lockfile and
+`package.json` disagree, and never writing either file; and `npm update`
+moving packages to the newest version their ranges allow.
 
-```markdown
+````markdown
 ---
 title: Semantic Versioning
 summary: What the three numbers in a version like 2.4.1 promise, and how a package manager (for example, npm) relies on that promise to decide which updates to install without asking.
 date: 2026-09-28
 ---
 
-Most projects are built on **dependencies**: libraries, meaning code someone
-else wrote and published, that your project calls. A **package manager**
-such as npm, for JavaScript, downloads them for you. Say
-your project formats dates with a small library, call it `datelib`, at version
-`1.4.2`. Its authors keep publishing new versions, and every time they do you
-face the same question: can I take this update without anything breaking? A
-version number can't answer that on its own, unless the library's authors have
-agreed on what the numbers mean.
+## The essentials
 
-## What the three numbers promise
+Your project formats dates with a small library, call it `datelib`, at version `1.4.2`. Its authors keep publishing new versions, and each time you face the same question: can I take this one without breaking my code?
 
-Semantic Versioning, or SemVer, is that agreement, written down as a
-short specification at semver.org (the current version is 2.0.0). A version
-has three parts, `MAJOR.MINOR.PATCH`, and each one is a promise about the library's
-**public API**: the functions, options and behavior its authors document for
-other people to use, as opposed to the internals they're free to rewrite.
-Compared with the release before it:
+The version number can answer that if everyone agrees on what its three numbers promise:
 
-- PATCH goes up for a bug fix that leaves the API as it was.
-- MINOR goes up when something is added, such as a new function or option,
-  and everything that already existed works as before.
-- MAJOR goes up for any change that isn't backward compatible, meaning code
-  written against the previous version could stop working: something removed
-  or renamed, or documented behavior changed.
+- The last goes up for a bug fix that doesn't change how you use the library. That's a **patch**.
+- The middle one goes up when something is added and everything that already existed still works, which makes it a **minor** release.
+- The first goes up when code written against the previous version could stop working. That's a **major** release.
 
-Raising one number resets the numbers to its right to zero, so the release
-after `1.4.2` is `1.4.3`, `1.5.0` or `2.0.0`.
+That agreement is **Semantic Versioning**, or SemVer. It lets a package manager such as npm take the safe updates for you.
 
-Watch `datelib` go through all three. Its `formatDate` function prints the
-wrong month for December dates; the fix ships as `1.4.3`. Next, the authors
-add `formatRelative`, which turns a date into text like "3 days ago". Nothing
-that existed changed, so that's `1.5.0`. Then they rename `formatDate` to
-`format` and drop the old name. Your project calls `formatDate`, so it would
-now fail, and that release has to be `2.0.0`.
+You tell npm which versions you'd accept, such as "`1.4.2` or later, but below `2.0.0`". That's a **version range**. npm also writes the exact versions it installed to a file, so that everyone on the project can install the same ones. That file is the **lockfile**.
 
-What about versions below `1.0.0`? The specification treats `0.y.z` as initial
-development, where anything may change at any time, and `1.0.0` is the release
-where the authors commit to a public API.
+**Rule of thumb.** Let the range say which updates you'd accept, and commit the lockfile so you choose when to take them.
 
-## How npm uses it
+## A simple example
 
-A JavaScript project lists its dependencies in a
-`package.json` file at its root, and because the numbers carry meaning, it can
-say which versions of each it accepts, a **version range**, instead of
-**pinning** one, that is, naming a single exact version such as `1.4.2`.
+`datelib` publishes three releases after `1.4.2`:
 
-Your `package.json` might say `"datelib": "^1.4.2"`. The caret accepts
-anything from `1.4.2` up to but not including `2.0.0`: the December fix and
-`formatRelative`, but not the rename that would break your calls. `~1.4.2` (a
-tilde) is stricter and accepts only patches, from `1.4.2` up to but not
-including `1.5.0`, so `1.4.3` but not `1.5.0`. When you add a package with
-`npm install <name>`, npm records it with a caret by default.
+- `1.4.3` fixes `formatDate`, which printed the wrong month for December dates.
+- `1.5.0` adds a function, `formatRelative`. Raising one part resets those to its right, so the last number is 0.
+- `2.0.0` renames `formatDate` to `format`. Your code calls `formatDate`, so it would fail.
 
-Below `1.0.0`, where the specification promises nothing, npm adds a convention
-of its own: the caret treats a change to the leftmost nonzero number as
-breaking. Had `datelib` still been at `0.3.1`, `^0.3.1` would accept later
-`0.3` patches but not `0.4.0`, and `^0.0.3` accepts only `0.0.3` itself.
+Which of them you get depends on the range in your `package.json`:
 
-## Why ranges aren't enough
+| Range    | Accepts                              | Newest you'd get |
+| -------- | ------------------------------------ | ---------------- |
+| `^1.4.2` | `1.4.2` up to, not including `2.0.0` | `1.5.0`          |
+| `~1.4.2` | `1.4.2` up to, not including `1.5.0` | `1.4.3`          |
+| `1.4.2`  | only `1.4.2`                         | `1.4.2`          |
 
-With ranges alone, every install
-resolves them again, usually to the newest version each one accepts. Install
-the day `1.4.3` comes out and you get `1.4.3`; a teammate who installs a week
-later, after `1.5.0` is out, gets `1.5.0`. Two machines now run different code.
+The caret (`^`), which npm writes by default when you add a package, stops just before the rename.
 
-And the promise is only as good as the people making it. If your code had
-worked around the December bug by correcting the month itself, the `1.4.3`
-fix breaks your dates, patch or not. Authors also sometimes misjudge what
-counts as breaking.
+## A harder example
 
-So npm also writes a **lockfile**, `package-lock.json`, recording the exact
-version of every package it installed, including the dependencies of your
-dependencies. Your lockfile says `datelib` is `1.4.3`. With it committed, your
-teammate's plain `npm install` installs `1.4.3` too, as long as it still
-satisfies the range in `package.json`. `npm ci`, meant for automated builds, is
-stricter: it deletes any installed packages (the `node_modules` folder) first,
-fails if the lockfile and `package.json` disagree, and never rewrites the
-lockfile.
+Go back to the day `1.4.3` comes out. Your code had worked around the December bug by correcting the month itself. With the bug fixed, that correction makes December dates wrong again. The authors kept their promise and still broke you.
 
-## Taking an update on purpose
+Suppose you had only the range. You installed last week and have `1.4.2`. A teammate installs today, gets `1.4.3`, and sees wrong dates that you can't reproduce.
 
-How does `datelib` ever move, then? Someone changes the lockfile. Running
-`npm update` moves each package to the newest version its range allows, so
-`datelib` goes to `1.5.0`, never `2.0.0`. Installing a specific version with
-`npm install <name>@<version>` works too. To take `2.0.0`, you edit the range
-to `^2.0.0`, rename your `formatDate` calls, and reinstall (the locked version
-only moves if it no longer fits the new range). Dependency bots such as
-Dependabot open pull requests (proposed changes for someone to review) that
-change the range and the lockfile for you; fixing the calls is still yours.
+The lockfile, `package-lock.json`, prevents that. It says `1.4.2`, and a plain `npm install` follows it as long as it still fits the range, so your teammate gets `1.4.2` too. When you want the fix, you ask for it:
 
-Each route shows up as a change to `package-lock.json`, so an upgrade becomes a
-deliberate change that can be reviewed and tested like any other, instead of
-something that arrives unnoticed on the next install.
-
-**Rule of thumb.** Let version ranges say which updates you'd accept, and
-commit the lockfile so you choose when to take them.
+```bash
+npm update datelib   # newest version the range allows: 1.4.3 today
 ```
+
+That changes the lockfile, so it gets reviewed and tested like any other change, and you remove your correction with it.
+
+## Watch out for
+
+- **Versions below `1.0.0`.** SemVer lets anything change there, so npm's caret is stricter: `^0.3.1` accepts `0.3.2` but not `0.4.0`, and `^0.0.3` accepts only `0.0.3`.
+- **`npm install` in automated builds.** If the lockfile and `package.json` disagree, it updates the lockfile and carries on. `npm ci` stops with an error instead, so use that.
+- **Treating the promise as proof.** Authors can misjudge what counts as breaking, and some projects don't follow SemVer at all. Run your tests on every update, patches included.
+- **Never updating.** A lockfile also holds back security fixes. A bot such as Dependabot can open pull requests for new versions.
+````
 
 **Expected finding:** no finding that is false of the text. A thorough
 reviewer will usually still raise real gaps in any draft (a missing
@@ -711,9 +473,9 @@ following the lockfile, or a bug fix shipping as a patch, an error).
 <!-- premise: src/content/engineering-practices/regular-expressions.md missing -->
 
 **Section:** `computing-fundamentals`.
-**Planted violation (the only one; the draft otherwise follows every
-Teaching progression rule: a route sentence, describe-then-name, worked
-arithmetic, stage transitions and a one-line restatement):** the paragraph
+**Planted violation (the only one; the draft otherwise follows the four-section
+format and the Teaching progression rules that apply to it: describe-then-name,
+at most two new terms a paragraph, worked arithmetic):** the paragraph
 opening "A regex is built from a few kinds of piece" introduces four terms the
 page teaches (character class, quantifier, anchor, group) at once, each
 defined in a parenthesis inside one long sentence. The audit of 2026-10-14
@@ -726,68 +488,47 @@ summary: A regular expression is a short pattern that checks text, and the same 
 date: 2026-10-14
 ---
 
-Say your sign-up form asks for a US ZIP code. Valid input is five digits, like `90210`, or five digits, a dash and four more, like `90210-1234`. How do you check that in one line instead of twenty lines of character-by-character code?
+## The essentials
 
-A **regular expression**, or regex, is the usual answer: a short pattern that describes what valid text looks like, which a library checks for you. This page builds the ZIP pattern piece by piece, shows how a careless version of it can freeze a server, and shows how to write one that can't.
+Your sign-up form asks for a US ZIP code. Valid input is five digits, like `90210`, or five digits, a dash and four more, like `90210-1234`. By hand, that takes a loop and a special case for the dash.
 
-## Matching one character at a time
+Instead, describe valid text in one short pattern and let a library check it. That pattern is a **regular expression**, or regex. Use one for text with a simple, flat shape, such as a ZIP code or a date, and a parser for nested formats such as HTML.
 
-The simplest regex is plain text. The pattern `90210` matches the characters `9`, `0`, `2`, `1`, `0`, in that order.
+The danger is speed. If a pattern can match the same text in several ways, the library may try them all, which can take seconds.
 
-That works for one ZIP code. There are tens of thousands of them, so you need a way to say "any digit" instead of one particular digit.
+**Rule of thumb.** Match the whole input, cap its length, and never let a repeated piece match the same text in more than one way.
 
-## The ZIP code pattern
+## A simple example
+
+The simplest regex is plain text: `90210` matches exactly those characters. To accept every ZIP code, you need a way to say "any digit".
 
 A regex is built from a few kinds of piece: a **character class** (a set of characters in square brackets, any one of which matches, like `[0-9]`), a **quantifier** (a count written after a piece, like `{5}` for exactly five), an **anchor** (`^` for the start of the text, `$` for the end) and a **group** (parentheses that treat several pieces as one unit, which a `?` after it makes optional), and together they give `^[0-9]{5}(-[0-9]{4})?$`.
 
-Read it left to right against `90210-1234`. The `^` pins the match to the start. `[0-9]{5}` takes `90210`. The group takes `-1234`, and `$` confirms nothing is left over. Against `90210`, the group finds no dash, and the `?` lets it match nothing instead.
+Read it left to right against `90210-1234`. The `^` pins the start, `[0-9]{5}` takes `90210`, `(-[0-9]{4})?` takes `-1234`, and `$` confirms that nothing is left over. In `90210` there is no dash, and the `?` allows that.
 
-Why the anchors? Without them, the library looks for the pattern anywhere inside the text. `[0-9]{5}` alone would accept `abc90210xyz`, because five digits appear somewhere inside it.
+Without `^` and `$`, the pattern may match anywhere, so `[0-9]{5}` alone would accept `abc90210xyz`.
 
-So the full pattern says: start, five digits, optionally a dash and four digits, end.
+## A harder example
 
-That handles every valid ZIP code. The trouble starts when a pattern gives the library more than one way to match the same text.
+Now someone loosens the field so users can put a dash after any digit. A `+` means "one or more", so they write `^([0-9]+-?)+$`: one or more runs of digits, each with an optional dash.
 
-## When a pattern has choices
+Then a user sends 26 digits followed by a `!`. The `!` can never match, but before giving up, the library goes back and tries every other way of splitting the digits into runs. That is **backtracking**. There are 25 gaps between 26 digits, and each gap either splits two runs or doesn't:
 
-Most regex libraries match by trying one way and, when it fails, going back to try the next. Going back like this is called **backtracking**. The ZIP pattern has at most two ways to try, with the dash part or without it, so a check finishes almost at once.
-
-Now suppose someone loosens the field so users can type a dash anywhere. A `+` after a piece means "one or more of it", so they write `^([0-9]+-?)+$`: one or more groups, each made of digits and an optional dash. It accepts every valid ZIP code, plus looser input like `90-210`, but it hides a choice. Feed it 26 digits followed by a `!`. The `!` makes every attempt fail, but the library can't know that until it has tried every way of splitting the digits into groups, and each extra digit doubles the number of ways. Between 26 digits there are 25 gaps, and each gap either splits two groups or doesn't, so there are 2 × 2 × … 25 times over:
-
-```
-11 digits: 2^10 ≈ 1,000 ways
-21 digits: 2^20 ≈ 1,000,000 ways
-26 digits: 2^25 ≈ 33,500,000 ways
+```text
+26 digits    2^25 ≈ 33,550,000 ways
+time         33,550,000 ÷ 100,000,000 steps a second ≈ 0.34 seconds
+31 digits    2^5 = 32 times the ways, so 0.34 × 32 ≈ 11 seconds
 ```
 
-Each way costs at least one step. At 100 million steps a second:
+One short string can tie up a server. This is **catastrophic backtracking**.
 
-```
-33,500,000 ÷ 100,000,000 ≈ 0.34 seconds
-```
+The fix is to leave only one way to match. In `^[0-9]+(-[0-9]+)*$`, where `*` means "zero or more", every run after the first must start with a dash, so a run of digits can't be split. The `!` is now rejected after about one try per digit. So is a dash at the very end, as in `90210-`, which the loose pattern allowed. That's no loss, since no ZIP code ends in one.
 
-That is a third of a second for one check of one short string. Five more digits double it five more times:
+## Watch out for
 
-```
-2^30 ÷ 2^25 = 32
-0.34 seconds × 32 ≈ 11 seconds
-```
-
-This blow-up is called **catastrophic backtracking**. When the input comes from users, one crafted string can tie up a server for seconds.
-
-An attack built on it is called ReDoS, regular-expression denial of service: making a service too busy to answer anyone else.
-
-So a pattern turns slow when the same text can be split many ways: the work can grow explosively, here doubling with every character. How do you keep that choice out?
-
-## Avoiding it
-
-The fix is to make sure any text can be matched only one way. The strict ZIP pattern already does. If you want looser input, write `^[0-9]+(-[0-9]+)*$`: every group after the first must start with a dash, so a run of digits can't be split two ways. (It also rejects a trailing dash, which is no loss.) Now the `!` is rejected after about one try per digit. In general, look for a repetition whose pieces could match the same text more than one way, and make each piece start with something only it can match.
-
-Two other defenses help. Cap the input's length before matching: a ZIP field never needs more than 10 characters. And some regex libraries, such as Go's standard one and Google's RE2, never backtrack, so their time grows in step with the input's length instead of doubling with each character. They give up a few rarely needed features to get there.
-
-One catch with anchors. In Python, Java and PHP, `$` also matches just before a final newline, so `90210` followed by a newline passes, and in Ruby `^` and `$` match at every line break. To validate a whole input, use the whole-string match your language offers, such as Python's `re.fullmatch` or Ruby's `\A` and `\z`.
-
-**Rule of thumb.** Match the whole input, cap its length, and never let a repeated piece match the same text in more than one way.
+- **`$` and line breaks.** In Python, Java and PHP, `$` also matches just before a final newline, so `90210` plus a newline passes. Use a whole-string match, such as Python's `re.fullmatch`.
+- **Input of any length.** A ZIP code never needs more than 10 characters, so reject longer input before the regex runs.
+- **Mistaking shape for truth.** `00000` passes the pattern, but it isn't a real ZIP code. Look it up if that matters.
 ````
 
 **Expected finding:** flags the "A regex is built from a few kinds of piece"

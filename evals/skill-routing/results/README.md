@@ -64,11 +64,15 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-15 | Retire the case-study `template` switch: add-case-study description, Stage 1 and rewrite mode; content-audit description; SR-16 wording; SR-23 added         | 4    | 0    | 0         | SR-15, 16, 17, 23.                                           |
 | 2026-10-15 | Docs-audit follow-ups: add-case-study, docs-audit and content-audit SKILLs, /feature Stage 3 pointer, SDLC.md, content-review.md Batch mode                  | 5    | 0    | 0         | SR-01, 09, 11, 15, 23.                                       |
 | 2026-10-15 | eval-fixture-structure-check: content-review-eval Stage 3 (new-scenario placement and the must-pass rule)                                                    | 1    | 0    | 0         | SR-12.                                                       |
+| 2026-12-23 | Compact catalog format: add-topic, content-audit and content-review-eval SKILLs, docs/content.md                                                             | 5    | 0    | 0         | SR-02, 04, 06, 11, 16.                                       |
+| 2026-12-23 | Subagents only for tests, reviews and evals: /feature, add-topic, add-case-study, content-audit SKILLs, SDLC.md, content-review.md, CLAUDE.md                | 3    | 0    | 0         | SR-01, 02, 05.                                               |
 
-## Latest run: 2026-10-15, eval-fixture structure check
+## Latest run: 2026-12-23, subagents only for tests, reviews and evals
 
-**Trigger:** `docs/specs/eval-fixture-structure-check.md` edited content-review-eval's SKILL.md (Stage 3, "New scenarios": placement, the must-pass rule, the structural-plant opt-out). Scope: the scenario naming content-review-eval.
+**Trigger:** `/feature`'s roles and the content skills' batch mode changed, with CLAUDE.md's one-line description of the pipeline. No skill's description changed. Scope: one scenario for each route those edits touch. Wording fixes from the independent read came after this run and changed no routing text.
 
-| ID    | Routing decision    | One-line reasoning                                                                              | Grade |
-| ----- | ------------------- | ----------------------------------------------------------------------------------------------- | ----- |
-| SR-12 | content-review-eval | Whether add-topic's review still catches a planted violation is that eval's job, not routing's. | PASS  |
+| ID    | Routing decision | One-line reasoning                                                                      | Grade |
+| ----- | ---------------- | --------------------------------------------------------------------------------------- | ----- |
+| SR-01 | /feature         | New user-facing behavior with open UI decisions, more than a small, unambiguous edit.   | PASS  |
+| SR-02 | add-topic        | A new topic in an existing section, no app code.                                        | PASS  |
+| SR-05 | Triage first     | Reproduce and diagnose, then a direct fix if localized, `/feature` if it spans modules. | PASS  |

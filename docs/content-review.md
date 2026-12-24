@@ -15,7 +15,7 @@ and doesn't spend a separate agent.
 
 ## Stage 3 — Independent review
 
-First, whoever drafted (you, or a batch drafter) tests the closing rule of
+First, test the page's rule of
 thumb, and in a case study each decision's rule, against every example on the
 page; a rule that fails the page's own example is the finding reviews raise
 most often.
@@ -43,11 +43,11 @@ replace a checklist item that doesn't apply to this draft with "none"):
 
 - No findings, or only cosmetic ones → Stage 4.
 - Real findings → triage, then fix. Confirm each against the files yourself
-  (a finding about app code or a check goes to a fresh agent), and give it one
+  (a finding about app code or a check is triaged as `/feature` Stage 4 says), and give it one
   of `/feature` Stage 4's outcomes. Record each Reject and Known limitation
   with a one-line reason in the handoff, and give the re-review that list. A
   Reject must quote the text, code or source that disproves the finding. Fix
-  the rest yourself (no separate fix agent for content; the skill names any
+  the rest yourself (the skill names any
   extra fix step), then re-run this stage with a new fresh agent on the
   updated files. **Cap at 2 rounds**, matching `/feature`'s fix loop; if
   findings persist after the second, stop and surface them to the user rather
@@ -62,7 +62,7 @@ diff, this also shows untracked files). Summarize the content and the review
 outcome for the user.
 
 Append a row for this run to [docs/pipeline-log.md](pipeline-log.md), whose
-header defines each column (Agents counts a batch drafter too), then run
+header defines each column, then run
 `npm run check:pipeline-log`.
 The row goes in the content's commit, with the files the skill lists. Ask
 before committing or pushing: these skills leave the working tree ready, they
@@ -70,40 +70,30 @@ don't ship it.
 
 ## Batch mode
 
-`add-topic` and `add-case-study` can add or rewrite
-several items at once; the skill adds any ordering or
-integration step of its own.
+`add-topic` and `add-case-study` can add or rewrite several items in one run:
+up to four topics or two case studies, on one branch. Everything drafted stays
+in your context and is re-read on every turn, so more than that goes in another
+batch, in a fresh session, after the user has merged this one (no stacked pull
+requests). A merge is one item, logged under the surviving page; a page that only
+receives moved prose isn't an item.
 
-1. One drafter agent per item, in parallel, each in its own worktree
-   (`isolation: "worktree"`), runs the skill's Stages 0–2 only, with Stage 2
-   replaced by `npx vitest run src` (tests outside each content folder also
-   pin titles, headings and body words) and Prettier on its files, plus any
-   extra check the skill's batch-mode bullet adds: several `npm run verify`
-   runs at once overload the machine, and step 4 runs it once. Before
-   reporting, the drafter also runs Stage 3's rule-of-thumb check on its page. Drafters run on Sonnet (`model: "sonnet"`) from one brief you write
-   out of the skill and its doc; reviewers run on Opus (`model: "opus"`),
-   because catching a wrong claim is the step that needs the stronger model.
-   As of 2026-10-02, five Sonnet-drafted batches had drawn review findings
-   comparable to the Opus ones before them (the pipeline log has the counts). Each drafter runs
-   `npm ci` in its own worktree first (under 30 seconds, even with six
-   installing at once), so no worktree shares the main checkout's
-   `node_modules`. Worktrees start from `main`, not from your branch, so start
-   a batch only after the user has merged the batch it builds on and you have
-   pulled `main`. If `npm ci` fails,
-   the drafter stops and reports it rather than running checks without it,
-   since `npx` would then fetch a different version of the tool.
-2. Before a reviewer starts, check the draft yourself, since a drafter's report is not that check. Drafters don't commit, so `git -C <worktree> status --porcelain` must list the item's page (and, for a case study, its `.d2` and rendered files). Then run the kind's structure test from the worktree (`npx vitest run src/content/topic-structure.test.ts` or `src/system-design/case-study-structure.test.ts`), and run it again after step 3's fixes. Each item then gets one fresh Stage 3 reviewer, whose instruction adds: "Report
-   only High and Medium correctness findings; a Teaching progression
-   violation is Medium." Its existing items include the
-   batch-mates' titles and slugs, and it also gets the drafts of any
-   batch-mate the item links to.
-3. Its findings go through Stage 3's triage. You apply the fixes once, with no full re-review (Fix rounds `1`), then send them back to the same reviewer
-   by `SendMessage`: each changed paragraph, before and after. It confirms
-   each fix holds or names what the fix broke, raising nothing new, and needs
-   no new agent. A broken fix gets one more fix and confirmation (Fix rounds `2`); one still
-   broken, or a High from the review, goes to the user.
-4. Integrate: copy each item's files from its worktree and run the skill's
-   integration step, then run Stage 4 once for the batch (pre-gate steps,
-   `npm run verify`, the scope check), with one pipeline-log row per item.
-5. After the user's go-ahead, open one pull request for the batch, then remove
-   the worktrees and their `worktree-agent-*` branches.
+1. Draft every item yourself, one after another. After each, run
+   `npx vitest run src` and Stage 3's rule-of-thumb check, and fix what they
+   find, except a failure the skill says to leave until the last draft. Run the
+   skill's Stage 2 once, after the last.
+2. One fresh Stage 3 reviewer (`model: "opus"`, since catching a wrong claim needs
+   the stronger model) gets every item's files in one brief. Its instruction adds:
+   "Group findings by item, and also check the items against each other for
+   duplication and contradictory claims. Report only High and Medium correctness findings; a
+   Teaching progression violation or a failed first-section test is Medium."
+3. Its findings go through Stage 3's triage. Apply the fixes once, with no full
+   re-review (Fix rounds `1`), re-run `npx vitest run src`, then send the same
+   reviewer (`SendMessage`) each changed paragraph, before and after, and each
+   finding you rejected or called theoretical, with your evidence. One it still
+   stands by goes to the user. Prose edited after this is sent back too. It confirms each
+   fix holds or names what the fix broke, raising nothing new, and needs no new
+   agent. A broken fix gets one more fix and confirmation (Fix rounds `2`); one
+   still broken, or a High from the review, goes to the user.
+4. Run Stage 4 once for the batch, with one pipeline-log row per item. The
+   shared reviewer counts in each row's Agents.
+5. After the user's go-ahead, open one pull request for the batch.
