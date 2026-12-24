@@ -51,8 +51,8 @@ the voice.
   existing orders), and no other key.
 - **Template**: use the template's `##` headings, with what each section holds,
   in [docs/case-studies.md](../../../docs/case-studies.md) ("The template is
-  enforced"); `social-feed.md` shows it. Recompute every key-numbers line
-  before moving on.
+  enforced"); `social-feed.md` shows it. Run `npm run check:sums` before
+  moving on: it recalculates every sum, but not the inputs you chose.
 - **Budget**: draft the decisions first (their length is in docs/case-studies.md), then fit
   the rest around them. Run
   `npx vitest run src/system-design/case-study-structure.test.ts` rather than

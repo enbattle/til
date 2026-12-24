@@ -20,7 +20,8 @@ cut an exception or a second alternative before cutting a decision's reason.
    phone. One sentence each; the catalog topic carries the step-by-step crash
    analysis.
 2. **Estimates.** Every figure follows from a stated requirement or a stated
-   assumption, and every line is recomputed (node works). When a number
+   assumption, and is written as a sum, which `npm run check:sums`
+   recalculates. It can't see a wrong input or a figure without its sum. When a number
    changes, grep the page and update every use: requirements, key numbers,
    decisions, follow-ups, diagram labels, alt text, summary. State headroom
    explicitly, never sizing at ~100% of capacity. Keep averages separate from

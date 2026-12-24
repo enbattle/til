@@ -16,87 +16,38 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-07 | After PRs #83 to #97 (catalog rewrite)                      | Text fixes applied; full log in git history.                                                    |
 | 2026-10-07 | After PRs #99 to #107 (Computing Fundamentals)              | Text fixes applied; full log in git history.                                                    |
 | 2026-10-13 | After PRs #108 to #130 (cleanup, DSA rewrite)               | Text fixes applied; full log in git history.                                                    |
-| 2026-10-13 | After PRs #132 to #134 (DSA removal, cleanup)               | Latest run, below.                                                                              |
+| 2026-10-13 | After PRs #132 to #134 (DSA removal, cleanup)               | Text fixes applied; the full log is in git history.                                             |
 | 2026-10-15 | After PRs #135 to #148, with the template-switch retirement | 10 inaccurate claims (6 fixed), 5 code-owned and 6 hand-copied facts; Stage 2b ran on 288 rows. |
+| 2026-12-24 | On the `arithmetic-check` branch, after PRs #149 to #169    | 10 inaccurate or incomplete claims (9 fixed, 1 for the user); Stage 2b ran on 366 rows.         |
 
-Last friction aggregation (docs-audit Stage 2b): 2026-10-15, 288 data rows; proposals 1 to 5 in the 2026-10-15 run's log. Applied on the user's go-ahead: 1(a) Fix rounds `2` for a second fix, 2 as a doc change (two to five architecture paragraphs, matching the pages), 3 the pre-review worktree and structure-test check, 4 the Escaped defect cells. Declined: 1(b), gating drafts on the 600–900 aim, since that is an aim and published pages run to 999 under the cap. Deferred: 5, structure checks on the eval fixtures in `verify`, a new check that needs its own `/feature`. Before that 2026-10-13, 236 data rows; proposals 1 to 5 in the #108-#130 run's log (git history). Proposal 1 applied in #134: /feature Stage 2's mutation proof now covers removed, merged or narrowed tests and narrowed guards; Stage 1's guard clause was shortened, not deleted, because it holds the user-approved "Dropped at spec" record (used by docs/specs/remove-dsa-tab.md) and the NON_NEGOTIABLES-vector rule. Declined: 2 to 5 (moot: DSA removed, docs/specs/remove-dsa-tab.md). Before that 2026-10-07, 203 data rows; the user approved proposals 1 to 4 (see Latest run), applied in chore/friction-fixes-203 after a process-edit read narrowed them. Declined: 5 (drop the timing assertion), since #106's looser bound already stopped the flake and the test still catches a runaway parse. Before that 2026-10-07, 183 rows, all five approved and applied (#99, and as new guards in #100). Before that 2026-10-06, 119 rows, whose four proposals were applied in #86. Earlier: 2026-10-04, 73 rows, all applied. Declined: none.
+Last friction aggregation (docs-audit Stage 2b): 2026-12-24, 366 data rows; its proposals are in the latest run below, for the user to decide. Before that 2026-10-15, 288 data rows; proposals 1 to 5 in the 2026-10-15 run's log. Applied on the user's go-ahead: 1(a) Fix rounds `2` for a second fix, 2 as a doc change (two to five architecture paragraphs, matching the pages), 3 the pre-review worktree and structure-test check, 4 the Escaped defect cells. Declined: 1(b), gating drafts on the 600–900 aim, since that is an aim and published pages run to 999 under the cap. Deferred: 5, structure checks on the eval fixtures in `verify`, a new check that needs its own `/feature`. Before that 2026-10-13, 236 data rows; proposals 1 to 5 in the #108-#130 run's log (git history). Proposal 1 applied in #134: /feature Stage 2's mutation proof now covers removed, merged or narrowed tests and narrowed guards; Stage 1's guard clause was shortened, not deleted, because it holds the user-approved "Dropped at spec" record (used by docs/specs/remove-dsa-tab.md) and the NON_NEGOTIABLES-vector rule. Declined: 2 to 5 (moot: DSA removed, docs/specs/remove-dsa-tab.md). Before that 2026-10-07, 203 data rows; the user approved proposals 1 to 4, applied in chore/friction-fixes-203 after a process-edit read narrowed them. Declined: 5 (drop the timing assertion), since #106's looser bound already stopped the flake and the test still catches a runaway parse. Before that 2026-10-07, 183 rows, all five approved and applied (#99, and as new guards in #100). Before that 2026-10-06, 119 rows, whose four proposals were applied in #86. Earlier: 2026-10-04, 73 rows, all applied. Declined: none.
 
-## Latest run: 2026-10-15, after PRs #135 to #148
+## Latest run: 2026-12-24, with the arithmetic check
 
-**Trigger.** It was overdue: 14 non-Dependabot PRs had merged since the last audit. It ran on the branch retiring the case-study `template` switch, against that branch's working tree.
+**Trigger.** The user asked for it after the catalog rewrite and PR #169. It ran on the branch that adds `check:sums`, against that branch's working tree.
 
-**Files audited.** These were in scope:
+**Files audited.** 36: CLAUDE.md, README.md, every doc under docs/ except specs/ and pipeline-log.md, plus docs/specs/README.md, every file under evals/ and .claude/skills/, the hooks' reminder text, and the comments in .github/.
 
-- CLAUDE.md and README.md;
-- every doc under docs/ except specs/ and pipeline-log.md, plus docs/specs/README.md;
-- every file under evals/;
-- every file under .claude/skills/;
-- the hooks' reminder text;
-- the comments in .github/workflows/\*.yml and .github/dependabot.yml.
+**Fixed.**
 
-**Fixed:**
+- **`check:sums` missing where authors work:** add-topic's Stage 1, add-case-study's Stage 1 and checklist item 2, and content-review.md's Batch mode now run it.
+- **The Writing Standard** says that a step's result is the number after its sign, since the check rejects a restated step.
+- **/feature's "Before every snapshot"** says that an expected type error also fails `build`, which now runs before the tests.
+- **SDLC.md** no longer says that NON_NEGOTIABLES.md lists the stages.
+- **case-studies.md** gives the content column as at least 720 px.
+- **The eval drafts:** two lines rewritten, and a note that `check:sums` doesn't read them.
+- **This file:** two pointers to logs that are now in git history.
 
-- reading-time.ts's `WORD_BUDGET` comment still said "on either template".
-- Live docs used "template 3" as a name after the switch was gone. They now say "the template" or "the case-study template". This covers case-studies.md, writing-standard.md, add-case-study SKILL.md and two eval scenarios.
-- The CS base had no premises for its load-balancers-and-cdns and read-replicas links. They have been added.
-- SR-23 had no premise for payment-system.md. It has been added.
-- docs/specs/README.md didn't mention a spec's `## Review decisions` section. It does now.
-- The skill-routing "Latest run" was older than its last trend row. This run replaced it.
+**For the user to decide.**
 
-**Left open, for the user:**
+1. CS-01 plants a wrong sum, which `check:sums` now catches on a published page. Rotate it to a fault the script can't see, such as a wrong input, or keep it as a deliberate exception. `evals/README.md`'s last table row says to rotate, but names only feature-review.
+2. How to write a sum is in the Writing Standard, content.md and case-studies.md. The last two could be a pointer.
+3. The "Last friction aggregation" paragraph holds six runs' history, which git keeps.
+4. The retired DS-\* section in content-review's scenarios could be one line.
 
-- **Stale CS base description.** It still says "about 1,560 words … 160–190 words each", but the base is now about 1,850 words. This is left until the base settles.
-- **Inconsistent reviewer briefs.** They name Writing Standard sections inconsistently: content-review.md names three, content-audit names two and /feature Stage 4 names one. Changing /feature's Stage 4 instruction triggers feature-review-eval.
-- **Code-owned facts copied into docs:**
-  - the word budgets, in writing-standard.md and reading-time.ts, which both claim to be canonical;
-  - the frontmatter key lists;
-  - the test-lock coverage list;
-  - docs-audit's "10 pull requests";
-  - the 960px max width.
-- **Facts hand-copied across docs, with no single source:**
-  - "150–300 words per decision", in four places;
-  - the decision order, in five;
-  - "d2 v0.9.x", in five;
-  - the section counts, twice in case-studies.md;
-  - the extra-agent list;
-  - who runs `verify`.
-- **Deletion nominees:**
-  - collapse the retired-scenario stubs into one "Retired IDs" line;
-  - delete content-review scenarios.md's dated 2026-10-07 history paragraph;
-  - delete verification.md's orphaned check-pipeline-log sentence.
-- **The Stage 2b proposals below.**
+**Stage 2b's proposals.**
 
-**Stage 2b.** It covered 288 data rows, 52 since the last aggregation, and made five proposals:
-
-1. **Fix or trim rounds that break something.**
-   - In docs/content-review.md, count "one more fix and confirmation" as Fix rounds 2.
-   - Gate catalog drafts on the 600–900 aim, so that fixes don't need trims.
-2. **The case-study architecture's "two or three paragraphs" isn't held.** 10 of the 17 pages have 4 or 5. Pick N, then either check it in `diagramProblems` or change the doc to match.
-3. **Drafter hand-offs fail.** Before a reviewer starts, check `git status --porcelain` and run the structure test in the worktree.
-4. **Defects found during rewrites were never recorded.** None became Escaped defect cells for the runs that published them. That covers rows 252, 260 and 263, and possibly 274.
-5. **Eval fixtures lag behind standard changes.** Run the structure checks on the CS and CR fixtures in `verify`.
-
-**Follow-up, the same day (the user's go-ahead).** Most of "Left open" was applied:
-
-- **The CS base description:** the counts now match.
-- **content-audit's brief:** it now names Teaching progression.
-- **Code-owned facts:** each doc now names its constant or points to it:
-  - the frontmatter key lists name `TOPIC_FIELDS` and `CASE_STUDY_FIELDS`;
-  - the 960 px figure is now `MAX_WIDTH`;
-  - "10 pull requests" is now `AUDIT_DUE_AFTER`;
-  - the d2 version is now `render-diagrams.mjs`'s `D2_VERSION` and its install output;
-  - the test-lock list is now the script header (with the pointer in `/feature` Stage 3 fixed, and snapshots added).
-  - The Writing Standard now quotes the budget numbers instead of claiming them.
-- **Hand-copied facts:** "150–300 words per decision" now lives only in case-studies.md and the reviewer's checklist. The second statement of the section counts was removed. SDLC.md points to `/feature` for the extra agents.
-- **Deletions:** the retired SR stubs became one "Retired IDs" block. The dated history paragraph and the orphan verification.md sentence were deleted.
-- **Stage 2b:** see the friction line above.
-
-A process-edit reader caught two errors in these fixes, both corrected:
-
-- two Escaped defect cells had been attributed to the 2026-09-29 runs instead of the 2026-10-05 migrations;
-- `/feature`'s pointer still said verification.md lists the locked files.
-
-**Still open:**
-
-- `/feature` Stage 4 names only the Writing Standard's "Case studies" section. "Every bullet" already covers the rest, and the edit would trigger feature-review-eval.
-- Who runs `verify` is stated in four places. Each copy has a different reader, so a pointer would cost more than it saves.
+1. **Trigger skill-routing-eval less often:** only for CLAUDE.md, a skill's description or scope text, or an added or removed skill. It has 224 passes and no failure since 2026-09-28.
+2. **Print a page's earlier pipeline-log rows in `links:inbound`,** since rewrites brought back seven faults that an earlier rewrite had fixed. It pays off only at the next round of rewrites.
+3. **Drop the drafter's rule-of-thumb self-check.** Twelve later rows show it missing what the reviewer then caught.
+4. **Name the app's loaders and registry in /feature Stage 1's guard bullet,** and cut "List the ones known at the start."
