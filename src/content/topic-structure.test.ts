@@ -64,10 +64,6 @@ const PENDING_WORD_BUDGET = 1000;
 const PENDING: ReadonlySet<string> = new Set([
   'coding-agents/keeping-ai-native-docs-from-going-stale',
   'coding-agents/triaging-ai-code-review',
-  'engineering-practices/git-rebase-vs-merge',
-  'engineering-practices/numbers-every-engineer-should-know',
-  'engineering-practices/plan-before-you-build',
-  'engineering-practices/software-design-principles',
   'engineering-practices/technical-debt-vs-time-to-market',
   'engineering-practices/testing-pyramid',
   'focus-and-attention/why-you-cant-focus-anymore',
