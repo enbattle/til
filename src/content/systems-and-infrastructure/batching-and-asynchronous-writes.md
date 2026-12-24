@@ -1,46 +1,48 @@
 ---
 title: Batching and Asynchronous Writes
-summary: Grouping many small writes into one, and confirming a write before it is applied, raise write throughput in exchange for latency, ordering, and error-handling complications.
+summary: Grouping small writes lets a database keep up with far more of them, and replying before they're applied spares the user the wait, but makes failures harder.
 date: 2026-09-21
 ---
 
-Suppose you run a news site, and every time someone opens an article you record a page view. At 2,000 views a second, how do you keep the database from drowning?
+## The essentials
 
-Start with what one write costs. Beyond the data itself, each write pays a fixed price: a network round trip to the database, and a commit, which typically waits until the change is flushed to disk before the database calls it safe. Insert views one at a time and you pay that price 2,000 times a second. **Batching** groups many writes into one operation, so the price is paid once:
+Your news site records a page view each time someone opens an article. At 2,000 views a second, that's 2,000 separate writes, and the database can't keep up.
 
-```sql
--- 1,000 round trips, and typically 1,000 commits
-INSERT INTO page_views (article_id, viewed_at) VALUES (7, now());
-INSERT INTO page_views (article_id, viewed_at) VALUES (9, now());
--- ...
+The data is tiny. What costs so much is the work around each write: a trip over the network, and a wait until it's safely on disk. So collect many writes and send them as one, and pay that cost once for all of them. That's **batching**. The database keeps up, but each write waits for its batch.
 
--- one round trip, one commit
-INSERT INTO page_views (article_id, viewed_at)
-VALUES (7, now()), (9, now()), (7, now()); -- ...and so on
+To spare the user that wait, reply as soon as the write is safely in a [queue](/systems-and-infrastructure/message-queues), a waiting line that another program works through. These are **asynchronous writes**. They don't make the database faster, and they change what "done" means, because you've said yes before it happened.
+
+**Rule of thumb.** Batch small, frequent writes that can wait a moment, such as views and logs. Also reply early if nobody needs the result yet. Write directly when the caller needs the answer now, as when charging a card.
+
+## A simple example
+
+Send a batch when it has 500 views, or when 100 ms have passed, whichever comes first:
+
+```text
+views in 100 ms     2,000 × 0.1 = 200, so the timer goes first
+batches a second    1,000 ÷ 100 = 10, instead of 2,000 writes
 ```
 
-What does that cost you? A view can no longer go out the moment it arrives. Something has to collect views until a batch is ready, and a common rule is to flush at a maximum size or a maximum wait, whichever comes first, say 500 rows or 100 milliseconds. At 2,000 views a second, 500 rows fill in 250 milliseconds, so the 100 millisecond timer fires first and each batch holds about 200 views. The first view into a batch waits for the others. That is the trade in [Latency vs. Throughput](/systems-and-infrastructure/latency-vs-throughput): throughput goes up, and so does the latency of each individual write.
+```sql
+INSERT INTO page_views (article_id, viewed_at)
+VALUES (7, now()), (9, now()), (7, now()); -- and so on, 200 rows
+```
 
-## Acknowledging before applying
+If you only need totals, combine them as well. When 150 of those views are for article 7, one `UPDATE` that adds 150 replaces 150 updates to the same row.
 
-Who is waiting on that latency? With batching alone, the web server holds the reader's request open until the batch commits. But the reader doesn't care whether the view was recorded. So you can go a step further. **Asynchronous writes** separate accepting a write from applying it: the server answers as soon as the view is stored in a [queue](/systems-and-infrastructure/message-queues) (a buffer of pending work), and a background **consumer**, a process that reads from the queue, writes it to the database later.
+The price is up to 100 ms of extra waiting for each view.
 
-Batching pairs well with this, because the consumer can pull hundreds of queued views at once. It can also combine them. If you also keep a per-article view counter, the consumer can fold a batch's 150 views of article 7 into one `UPDATE ... SET views = views + 150`, which sidesteps the contention on a hot row (one row that many writers all try to update at once) described in [Race Conditions and Locking](/systems-and-infrastructure/race-conditions).
+## A harder example
 
-Replying before the write is applied changes what "success" means. Four consequences follow, and the first two apply only to asynchronous writes, since plain batching replies after the batch commits.
+Readers now wait for that timer before their page finishes loading, to record something they don't care about. So you put each view in a queue and reply at once. A background worker reads the queue and writes the batches.
 
-**Durability window.** Your reply promised the view was safe, so it has to be stored somewhere that survives a crash. If the server replies after putting the view in its own memory buffer, a crash loses every view still in the buffer, even though each reader was told it worked. Replying only after the queue has durably stored the write closes that window, at the cost of some latency. What "durably" means depends on how the queue is configured.
+Then the worker crashes, just after writing 200 views and before telling the queue it's finished. The queue hands them out again, and all 200 are counted twice. So give each view an ID and have the database ignore any it has already stored. That makes the write safe to repeat, or [idempotent](/systems-and-infrastructure/idempotency).
 
-**Visibility.** Between the reply and the consumer's write, the view isn't in the database. For a view nobody notices. For something the user wrote, such as a comment sent the same way, an immediate reload may not show it, so the interface has to cope, for example by showing the pending comment locally.
+It works so well that someone sends comments the same way. A reader posts one, reloads the page, and it's gone, because the worker hasn't reached it yet. A comment's author does need the result. Write comments directly.
 
-**Ordering.** If several consumers process different batches, they can finish in a different order than the writes arrived. For view counts that doesn't matter, because adding is the same in any order. For edits to an article it does: an earlier edit applied last can overwrite the article's current text. Where order matters, the usual approach is to route all the writes for one key (here, one article) to the same consumer, which keeps the order within each key and gives up ordering between keys.
+## Watch out for
 
-**Failure handling.** In a batch of 500, one row may violate a constraint. Depending on how the batch was applied, the whole batch fails or part of it lands, and with asynchronous writes the reader was already told yes. A consumer typically retries, and a retry can replay writes that already succeeded, so each write has to be [idempotent](/systems-and-infrastructure/idempotency): applying it twice must leave the same result as applying it once. A write that can never succeed goes to a [dead-letter queue](/systems-and-infrastructure/message-queues#dead-letter-queues) (a holding area for failed messages) instead of being retried forever. Validating before replying catches many bad writes while the caller can still hear about them.
-
-The queue also needs a limit. If views arrive faster than the consumer applies them, the queue grows without bound, and so does the delay between reply and application. See [Backpressure](/systems-and-infrastructure/backpressure).
-
-**Rule of thumb.** Batch writes whose caller doesn't need the outcome right away and can tolerate a short delay and some reordering, such as counters, analytics events and activity logs, and keep the synchronous path for writes where the caller needs the result now, like charging a card, where the answer is sometimes a refusal.
-
-## Where you'll meet this
-
-A news feed with huge volumes of likes and views often counts them this way: events are queued and applied as periodic batched updates, so a displayed count runs a little behind. A notification pipeline batches on the way out, because one request to a provider that accepts many recipients costs less than one call per recipient. In chat, messages within a conversation have to stay in order, so any batching there must never reorder messages within a conversation.
+- **Saying yes too early.** If you reply while the write is only in your server's memory, a crash loses it. Reply once the queue has stored it on disk.
+- **One bad row.** It can make the whole batch fail. Check the data before accepting it, and move a write that keeps failing to a separate place for someone to look at.
+- **Writes applied out of order.** With several workers, an older edit can land last and overwrite a newer one. Send all the writes for one article to the same worker.
+- **A queue that only grows.** If writes keep arriving faster than workers apply them, the delay never stops growing (see [Backpressure](/systems-and-infrastructure/backpressure)).

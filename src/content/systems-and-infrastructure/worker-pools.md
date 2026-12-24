@@ -1,39 +1,51 @@
 ---
 title: Worker Pools
-summary: A fixed number of workers pull jobs from a queue, which caps how much runs at once, sizes the pool by what the jobs wait on, and lets the backlog absorb a burst.
+summary: A fixed number of workers take jobs from a queue, so that a burst waits its turn and doesn't bring the server down.
 date: 2026-09-21
 ---
 
-Say you run a photo-sharing site on one 8-core server. Every upload needs a thumbnail, and resizing an image takes about 200 ms of CPU. The simplest design starts a new thread for each upload. That is fine on a quiet day. Then a popular event ends, 1,000 photos arrive within a few seconds, and you have 1,000 threads, each holding a decoded image in memory, all competing for 8 cores. Nothing finishes quickly, memory climbs, and the server may fall over.
+## The essentials
 
-A **worker pool** fixes this. It is a fixed number of workers (threads, processes or whole servers) that repeatedly take a job from a shared [queue](/systems-and-infrastructure/message-queues), run it, and come back for the next. The count is set in advance and changed on purpose, not once per job. Jobs beyond what the workers can hold wait in the queue instead of all starting at once.
+Your photo site makes a small version of every upload, starting a new thread for each. On a quiet day that works. Then a concert ends, and 1,000 photos arrive within seconds. A thousand threads compete for 8 CPU cores, each with a photo open in memory. Nothing finishes quickly, and the server may run out of memory.
 
-## How many workers?
+Instead, start a fixed number of workers and let the photos wait in line. Each worker takes one, finishes it and comes back for the next. That's a **worker pool**. The work takes just as long in total, but only a few photos are open at a time, and the first ones are ready almost at once.
 
-Start with the burst. The total work is 1,000 jobs at 200 ms, which is 200 CPU-seconds. Spread over 8 cores, that takes at least 25 seconds. A pool of 8 gets close to that floor; 1,000 threads only add switching and memory pressure on top. The pool doesn't make the work smaller. It changes how the work is shaped: 8 images in memory at a time instead of 1,000, and the first photos are done in a fraction of a second instead of everyone finishing at the end.
+How many workers? It depends on what a job spends its time on.
 
-Why 8 workers, though? Because resizing is **CPU-bound**: the job keeps a processor busy the whole time. A core runs one such job at a time, so a ninth worker adds switching overhead and no speed. For CPU-bound work, size the pool near the core count.
+**Rule of thumb.** For jobs that keep the CPU busy, use about one worker for each core. For jobs that mostly wait, use more, but no more than the services they call can take. Watch how long jobs wait in line.
 
-Now add a second step. After the resize, the worker puts an upload job on a second queue, served by its own pool, which sends the result to object storage. Suppose an upload takes 450 ms of waiting for the network and about 50 ms of CPU. This job is **I/O-bound**: it mostly waits, and a waiting job barely uses the CPU. If 90% of a job's time is waiting, about ten workers can take turns on one core, so 8 cores could support roughly 80 workers. The ratio of waiting to working sets the size, and real jobs are mixes, so treat the arithmetic as a starting guess. Watch CPU use and job latency, then adjust.
+## A simple example
 
-Workers also use things that are limited elsewhere. If each of those 80 workers holds a database connection while it runs, and the [connection pool](/systems-and-infrastructure/database-connection-pooling) has 20, then at most 20 workers make progress at a time and 60 sit waiting for a connection. The smallest limit along the path is the real size of the pool.
+Resizing a photo keeps a core busy for 0.2 seconds:
 
-## When do you add workers?
+```text
+total work   1,000 photos × 0.2 s = 200 s
+8 cores      200 s ÷ 8 = 25 s
+```
 
-Say uploads settle at 50 a second, but your pool finishes 40 a second. The queue grows by 10 jobs a second, so after a minute 600 jobs are waiting. **Queue depth**, the number of jobs waiting, near zero means the workers keep up. A depth that climbs and doesn't come back down means jobs arrive faster than they finish. How long jobs wait is often more useful than the count: here, the oldest waiting job arrived about 12 seconds ago, and one joining now waits about 15 (600 jobs at 40 a second). That is the delay a user feels. This is also why fleets of workers are often autoscaled on queue depth and not on CPU. An I/O-bound pool can be far behind while its CPUs look idle.
+With 8 workers, every core is busy, and at most 8 photos are in memory. A ninth worker would add nothing, because there's no core free to run it. The last photo is done after about 25 seconds, and the first after 0.2.
 
-Adding workers helps only if the workers were the bottleneck. If every job hits one database that is already at its limit, more workers make it worse, and making each job faster is the better lever. The answer then is to slow the senders or turn work away, which is [backpressure](/systems-and-infrastructure/backpressure).
+## A harder example
 
-## What if one job is slow?
+Later, all 1,000 small photos have to be copied to a new storage service, with nothing else running on the machine. Each upload takes 0.5 seconds, but uses the CPU for only 0.05. The rest is waiting for the network.
 
-Each worker handles one job at a time. Suppose users can also export a whole album as a zip, which takes ten minutes. If eight exports arrive together, all eight workers are busy for ten minutes, and every thumbnail waits behind them. Two fixes are common: separate queues and pools for slow and fast work, so exports can only exhaust their own workers, and a per-job time limit, so a stuck job cannot hold a worker forever.
+With 8 workers, the cores would sit idle most of the time. While one job waits, a core could run others:
 
-## What happens on a deploy?
+```text
+0.5 s ÷ 0.05 s = 10 jobs can share a core
+8 cores × 10   = 80 workers
 
-Deploys and scale-downs stop workers, sometimes mid-job. In a **graceful shutdown**, the worker stops taking new jobs, then either finishes its current one within a time limit or hands it back to the queue. If a worker is killed outright, its job was never **acknowledged**, meaning the worker never told the broker (the queue's server) "done". An unacknowledged job typically reappears (after its visibility timeout, on brokers that use one) and another worker starts it from the beginning. The thumbnail may be generated twice, which is harmless here. It is safe in general only if the job is [idempotent](/systems-and-infrastructure/idempotency).
+8 workers       1,000 × 0.5 s ÷ 8  ≈ 63 s
+80 workers      1,000 × 0.5 s ÷ 80 ≈ 6 s
+```
 
-**Rule of thumb.** Size the pool by what its jobs wait on: near the core count for CPU-bound work, larger for I/O-bound work, never beyond the tightest downstream limit. Watch queue depth and the oldest job's age, and keep slow jobs in a pool of their own.
+So the answer changes from 8 to 80, on the same machine. Treat that as a starting guess, and measure.
 
-## Where you'll meet this
+Then you add a step that saves each upload in the database, and it hardly gets any faster than with 20 workers. The server has only 20 [database connections](/systems-and-infrastructure/database-connection-pooling), so if each job holds one throughout, 60 of the 80 workers are waiting for one. The tightest limit along the way sets the real size of the pool. Hold a connection only while saving, or use fewer workers.
 
-In a notification or email pipeline, the pool is the sending stage, and its size is usually set by how many requests the mail or push provider accepts at once, not by your CPUs. In a news feed, workers update followers' timelines after a post, and a very popular account turns one post into a large burst of jobs. In a URL shortener, the redirect itself rarely needs a pool, but background work such as counting clicks or checking new links against a blocklist does.
+## Watch out for
+
+- **A line that keeps growing.** If 50 jobs arrive each second and you finish 40, there are 10 × 60 = 600 waiting after a minute. Add workers if they're the limit. If not, slow the senders down (see [Backpressure](/systems-and-infrastructure/backpressure)).
+- **Slow jobs blocking quick ones.** Eight ten-minute exports would hold up every photo. Give slow jobs their own pool and a time limit.
+- **Workers stopped halfway.** A new release can kill a worker in the middle of a job. Let it finish first, or have the job go back in line, and make sure running it twice does no harm (see [Idempotency](/systems-and-infrastructure/idempotency)).
+- **Watching only the CPU.** Workers that mostly wait can be far behind while the CPU looks idle. Watch the age of the oldest job.

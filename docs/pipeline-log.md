@@ -423,3 +423,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/security/jwt.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 13. Nothing found. |  |
 | 2026-12-23 | add-topic src/content/security/oauth-oidc.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 13. Nothing found. |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/rate-limiting.md | 0 | 1/0/0 | 2 | 1 | Compact format, batch 13. High: a cut left an approximate counter as the advice for a strict limit. The user approved the fix. kinds: compression, wrong-claim |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/backpressure.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 15. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/batching-and-asynchronous-writes.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 15. Replying early was credited with capacity it does not add; bullets led with undefined terms. kinds: wrong-claim, jargon |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/latency-vs-throughput.md | 0 | 0/2/0 | 2 | 1 | Compact format, batch 15. A time limit was said to lower peak capacity, which the reviewer disproved by simulation; a borrowed term lost its link. kinds: wrong-claim, jargon |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/worker-pools.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 15. The size of the second pool ignored how fast the first one feeds it. kinds: estimate |  |

@@ -62,10 +62,6 @@ const PENDING_WORD_BUDGET = 1000;
  * a new topic to it.
  */
 const PENDING: ReadonlySet<string> = new Set([
-  'systems-and-infrastructure/backpressure',
-  'systems-and-infrastructure/batching-and-asynchronous-writes',
-  'systems-and-infrastructure/latency-vs-throughput',
-  'systems-and-infrastructure/worker-pools',
 ]);
 
 interface TopicSource {
