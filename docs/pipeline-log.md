@@ -371,3 +371,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/ai-and-ml/vector-search.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 5. A bare figure with no working, and "occasionally" strengthened to "very occasionally". kinds: estimate, wrong-claim |  |
 | 2026-12-23 | add-topic src/content/ai-and-ml/hybrid-search-and-reranking.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 5. The reranker was credited with using a fact it could not see. kinds: wrong-claim |  |
 | 2026-12-23 | add-topic src/content/ai-and-ml/rag-evaluation.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 5. Its shared finding is counted under what-is-rag. |  |
+| 2026-12-23 | add-topic src/content/ai-and-ml/what-are-evals.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 6. A score that 40 pass/fail cases cannot produce. kinds: estimate |  |
+| 2026-12-23 | add-topic src/content/ai-and-ml/when-to-finetune.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 6. Tokens and evals used without a gloss, as in an earlier rewrite of this page. kinds: jargon |  |
+| 2026-12-23 | add-topic src/content/ai-and-ml/lora-and-qlora.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 6. The rule of thumb picked LoRA for the example that picks QLoRA. kinds: inconsistency |  |
+| 2026-12-23 | add-topic src/content/ai-and-ml/what-is-mlops.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 6. Nothing found. |  |

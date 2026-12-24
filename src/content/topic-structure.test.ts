@@ -62,10 +62,6 @@ const PENDING_WORD_BUDGET = 1000;
  * a new topic to it.
  */
 const PENDING: ReadonlySet<string> = new Set([
-  'ai-and-ml/lora-and-qlora',
-  'ai-and-ml/what-are-evals',
-  'ai-and-ml/what-is-mlops',
-  'ai-and-ml/when-to-finetune',
   'coding-agents/keeping-ai-native-docs-from-going-stale',
   'coding-agents/triaging-ai-code-review',
   'computing-fundamentals/big-o-notation',
