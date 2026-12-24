@@ -61,7 +61,7 @@ That's every part. Now to size them.
 
 ## Key numbers
 
-These size the waiting room, the CDN, the booking service, the inventory database and the seat map. A minute is 60 seconds, and figures are rounded.
+These size the waiting room, the CDN, the booking service, the inventory database and the seat map for one on-sale. A minute is 60 seconds, and figures are rounded.
 
 - **Waiting room:** about 33,000 arrivals a second, as worked out in "Start simple": 2,000,000 fans ÷ 60 s ≈ 33,000 a second.
 - **CDN:** about 100,000 status checks a second. Assume every waiting fan asks "is it my turn?" every 20 seconds: 2,000,000 fans ÷ 20 s = 100,000 a second. All of them get the same now-serving number, so the CDN answers them and the waiting room sees only misses.
@@ -69,7 +69,7 @@ These size the waiting room, the CDN, the booking service, the inventory databas
 - **Inventory database:** about 500 holds a second on one event, a quarter of the 2,000 one server takes (500 a second ÷ 2,000 a second = 25%). Assume two hold attempts per admitted shopper, since a seat is often just gone: 250 a second × 2 = 500 a second. All the inventory is small. Assume 100,000 events of 2,000 seats at 100 bytes a row: 100,000 × 2,000 = 200,000,000 rows, and 200,000,000 × 100 B = 20 GB.
 - **Seat map:** about 6 KB, rebuilt once a second as a **bitmap**, one bit per seat. 50,000 seats × 1 bit ÷ 8 bits a byte = 6,250 bytes.
 
-The database carries only 500 holds a second, an amount one server takes comfortably, once the waiting room has done its job. Next, what those requests carry and where it lands.
+The database carries only 500 holds a second, an amount one server takes comfortably, once the waiting room has done its job. If five on-sales open together, each has its own database shard, but they share the waiting room and the CDN, so plan those for five times as much: 33,000 a second × 5 = 165,000 arrivals a second, and 100,000 a second × 5 = 500,000 status checks a second. Next, what those requests carry and where it lands.
 
 ## API and data model
 

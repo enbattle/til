@@ -160,3 +160,10 @@ html {
   --tw-prose-th-borders: var(--color-border);
   --tw-prose-td-borders: var(--color-border);
 }
+
+/* The plugin wraps inline code in literal backticks; its font and background
+   already set it apart. */
+.prose code::before,
+.prose code::after {
+  content: none;
+}

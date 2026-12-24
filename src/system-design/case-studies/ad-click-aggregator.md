@@ -161,7 +161,7 @@ The price is two pipelines and two copies of the counting rules. Both share one 
 
 ## Likely follow-ups
 
-- **How is the top 100 built?** Each aggregator keeps exact sums per window and publishes its top 100 every 15 seconds. The answer merges the 32 lists, summing a split ad's parts. The state is about 1 GB: 500,000 ads × 60 one-minute counts × 32 bytes ≈ 960 MB.
+- **How is the top 100 built?** Each aggregator keeps exact sums per window and, every 15 seconds, publishes a top 100 for each of its partitions. The answer merges the 32 lists, summing a split ad's parts. The state is about 1 GB: 500,000 ads × 60 one-minute counts × 32 bytes ≈ 960 MB.
 - **What if one ad takes a large share of clicks?** Routing by `ad_id` puts it on one partition. Past 2% of clicks, 2,400 a second at peak, the click server sets its `sub_key` to a hash of the click ID mod 4, which the routing hash includes, so the ad spreads over up to four partitions (two `sub_key`s can land on the same one) at about 600 a second per `sub_key`. A repeat has the same click ID, so it still meets its first copy. Each sub-row keeps one writer, and reads sum the four.
 - **What if the click servers can't reach the queue?** A click server spools to local disk, redirects anyway, and forwards later as late events. A spool that outlives the 04:00 cutoff isn't billed.
 - **What if aggregators fall behind?** The backlog waits in the queue, which keeps seven days; dashboards go stale, and nothing within those days is lost. Add processes, up to 32.
