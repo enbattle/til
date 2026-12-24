@@ -160,7 +160,7 @@ Why not make it exactly-once? The provider and our store share no transaction, a
 
 ## Decision: retry by re-queueing until the message expires
 
-A `429` or `503` (the provider saying "too many calls" or "unavailable") is worth retrying. A push token for an uninstalled app is permanent, so that send is marked `failed`. The simpler policy is to retry five times, doubling the wait each time, and then move the message to a [dead-letter queue](/systems-and-infrastructure/message-queues#dead-letter-queues), a holding queue for messages that failed for good. The waits add up quickly:
+A `429` or `503` (the provider saying "too many calls" or "unavailable") is worth retrying. A push token for an uninstalled app is permanent, so that send is marked `failed`. The simpler policy is to retry five times, doubling the wait each time, and then move the message to a [dead-letter queue](/systems-and-infrastructure/message-queues), a holding queue for messages that failed for good. The waits add up quickly:
 
 ```text
 five doubling waits:

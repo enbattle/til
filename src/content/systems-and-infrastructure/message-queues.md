@@ -1,47 +1,51 @@
 ---
 title: Message Queues and Dead Letter Queues
-summary: A broker holds work between the code that asks for it and the code that does it, redelivers what fails, and parks what can never succeed in a dead letter queue.
+summary: A queue holds work until something is ready to do it, tries again when that fails, and sets aside the work that can never succeed.
 date: 2026-09-21
 ---
 
-Follow one signup through a system. A user fills in a form, your web server creates the account, and now a welcome email has to go out. Should the web server send it right then?
+## The essentials
 
-If it calls the email provider directly and waits, the signup is as slow as the provider, and it fails whenever the provider is down. A **message queue** removes that coupling. The web server writes a small piece of data, a **message** such as "send welcome email to user 42", to a durable line held by a separate service called a **broker**, and returns at once. The code that adds messages is the **producer**. The code that takes them from the front and does the work is the **consumer**, and it reads at its own pace. If the email service is down for ten minutes, the messages wait.
+Someone signs up, and your server has to send a welcome email. If it sends the email right away, the sign-up is as slow as the email provider, and fails whenever the provider is down.
 
-The two sides no longer have to be up at the same time or run at the same speed, and a traffic burst becomes a backlog instead of an outage. The price is that the caller gets no answer back. If the user is watching a spinner for a card charge, a direct call is the simpler tool.
+So the server writes a small note, "email user 42", to a separate service, and answers the user at once. Another program picks up the note and sends the email when it can. The service holding the notes is a **message queue**.
 
-## What if the consumer dies mid-email?
+If the program fails partway, the queue hands out the note again. The price is that a note may be handled twice. And one that fails every time would go round forever, so after several tries it's moved to a second queue for a person to look at, called a **dead letter queue**.
 
-The broker can't tell whether a consumer finished a message or crashed halfway, so it doesn't delete a message when it hands it out. The consumer sends an **acknowledgement** (an "ack") after the work is done, and only then does the broker remove the message.
+**Rule of thumb.** Use a queue for work the caller doesn't need the result of. Make the work safe to repeat, and set an alert on the dead letter queue.
 
-A common way to enforce this is the **visibility timeout**. When a consumer receives a message, the broker hides it from everyone else for a set period. An ack in that period deletes the message. No ack, because the consumer crashed or was too slow, and the message reappears for another consumer.
+## A simple example
 
-This is **at-least-once delivery**: once the broker has accepted a message it is not lost, but it may arrive more than once. The consumer might send the email, then die before acking. A timeout shorter than the job takes causes duplicates with no crash at all. So consumers must be [idempotent](/systems-and-infrastructure/idempotency), meaning that processing a message twice leaves the same result as processing it once. Brokers with deduplication features only cover a limited window, and they can't un-send an email already sent.
+```text
+sign-up server   →   queue   →   email worker   →   email provider
+adds a message       keeps it    takes it, sends
+in a few ms                      the email, confirms
+```
 
-## Going faster, and the order you lose
+The provider goes down for ten minutes, with 5 sign-ups a second. The messages wait: 5 × 600 = 3,000 of them. No sign-up fails. When the provider returns, a worker that sends 20 a second gains 15 on the line each second, and clears it in 3,000 ÷ 15 = 200 seconds.
 
-To drain the queue faster, run several consumers on it. The broker hands each message to just one of them, so they compete for work and the load spreads without coordination in your code. A fixed group of them is a [worker pool](/systems-and-infrastructure/worker-pools).
+If you need to catch up faster, add workers. Each message goes to one of them.
 
-Competing consumers cost you ordering. A queue drains roughly first-in, first-out, but with two consumers, message 1 and message 2 can be processed at the same time, and if message 1 is slower its effects land second. A redelivered message also comes back after later ones were handled. Brokers that promise order usually promise it narrowly: among messages sharing a key, such as everything for one user. Global order means one consumer at a time and a big loss of throughput. If two operations must happen in order, give them the same key, or design them so order doesn't matter.
+## A harder example
 
-## What if one message can never succeed?
+A worker sends user 42's email, and crashes before telling the queue. The queue can't know whether the email went out. It deletes a message only when the worker confirms, so after a set time it hands this one to another worker, and the user gets two emails.
 
-Now suppose user 43 typed an email address that isn't valid. The consumer fails, the message reappears, the consumer fails again. Some failures are transient: the provider was briefly overloaded, a connection dropped. A retry, ideally with [backoff and jitter](/systems-and-infrastructure/exponential-backoff), is the right answer. But a bug or a malformed payload fails identically on every attempt, and a message like that is called a **poison message**. Retrying it wastes work, and if the queue must be processed in order, it blocks every valid message behind it. That is **head-of-line blocking**.
+This is **at-least-once delivery**, and it's what most queues promise. So send the message's ID to the provider too, if it can ignore repeats. When the work is a change in your own database, save the ID in the same transaction, and skip any you already have (see [Idempotency](/systems-and-infrastructure/idempotency)).
 
-## Dead letter queues
+Then user 43 mistypes their address, and the provider refuses it. No retry will help. Set a limit of, say, five tries:
 
-A **dead letter queue (DLQ)** is a second queue where such messages go instead. The mechanism is a delivery count on each message. Once it passes a configured maximum, the broker moves the message to the DLQ rather than redelivering it. Managed brokers usually offer this as a setting, often called a maximum receive or delivery count, so you don't track attempts yourself.
+```text
+try 1 to 5   refused each time
+then         moved to the dead letter queue, and an alert is sent
+```
 
-Landing in the DLQ changes who handles the message; it doesn't end it. An alert should fire so a person notices the failure. Someone inspects the message to find why it failed. Once the bug is fixed or the data corrected, the messages can be **redriven**: replayed into the original queue. Redriven messages are delivered again, so idempotency matters here too.
+Someone fixes the address and puts the message back. Meanwhile, everyone else's email has kept moving.
 
-Choosing the maximum is a judgment call. Too low and a long provider outage pushes healthy messages into the DLQ. Too high and a poison message burns many attempts first.
+Don't let the ten-minute outage use up those tries as well. When the provider is down, pause the workers or wait longer between tries, so that good messages don't end up in the dead letter queue.
 
-## When the queue fills up
+## Watch out for
 
-A queue absorbs bursts, but it doesn't make a slow consumer fast. If producers keep outpacing consumers, the backlog and the delay before a message is handled grow without limit. Choosing what to do then (slow the producers, reject new work, add consumers) is the subject of [backpressure](/systems-and-infrastructure/backpressure).
-
-**Rule of thumb.** Put a queue between a caller and any work it doesn't need an answer from, make every consumer safe to run twice, and give each queue a dead letter queue with an alert on it.
-
-## Where you'll meet this
-
-A notification or email pipeline is close to a pure queue problem. One event fans out into many sends, each of which can fail and be retried independently, and a send that keeps failing, such as one to a malformed address, ends up in the DLQ instead of being retried forever or, where sends are ordered, blocking the ones behind it. In payments and checkout, a queue carries work that can wait until after the customer has their confirmation, such as receipts and shipping notices, and at-least-once delivery is why those steps must tolerate repeats. Chat systems lean on ordering scoped to a single conversation, not the whole system.
+- **Work that depends on order.** With two workers, a later message can finish first. Many queues can keep order within a group, such as all the messages for one user.
+- **A time limit shorter than the job.** If the queue waits 30 seconds for a confirmation and the job takes 60, every job is handed out twice.
+- **A line that never shrinks.** A queue smooths out bursts. If work always arrives faster than it's done, the delay only grows (see [Backpressure](/systems-and-infrastructure/backpressure)).
+- **Putting a queue where the user needs an answer.** Someone watching a payment spinner needs a yes or no. Call the service directly.

@@ -1,115 +1,52 @@
 ---
 title: Outbox Pattern
-summary: Write the event to a table in the same transaction as your data, and let a separate relay publish it, so a crash can't leave the two out of step.
+summary: Save the message in the same transaction as the data, and let a separate program send it, so that a crash can't leave one without the other.
 date: 2026-09-15
 ---
 
-Picture an order service. A customer hits "buy", and the service has two jobs:
-save order `o1` in its database, and publish an `OrderCreated` event to a
-[message broker](/systems-and-infrastructure/message-queues) so inventory and
-shipping hear about it. Both must happen, or neither. The **outbox pattern** is
-how you get that, and this page follows `o1` through it.
+## The essentials
 
-## Why not just do both?
+A customer places an order. Your service saves it in the database, then sends an "order created" message, so that the warehouse can ship it. If the service crashes between the two, the order exists and the warehouse never hears. Send the message first, and a crash can announce an order that was never saved.
 
-The obvious code commits to the database, then publishes. Between those two
-lines sits a crash. If the process dies after the commit, the order exists and
-nobody was told, so inventory never reserves the stock. Flip the order of the
-steps and the failure flips too: publish first, crash before the commit, and
-the world hears about an order that was never saved.
+The database and the messaging system are separate, so nothing makes them change together. This is the **dual-write problem**.
 
-This is the **dual-write problem**: two separate systems, and no single moment
-at which both change together. Can't you wrap them in one transaction? A
-distributed transaction (XA, built on two-phase commit) is designed for that,
-but it is operationally painful, it stalls when a participant or the network
-goes down, and many modern brokers, Kafka among them, don't support XA.
+The fix is to write to only one of them. Save the message as a row in the same database, in the same transaction as the order. Either both are saved or neither is. A separate small program, called a **relay**, reads the waiting rows and sends them. The table of waiting messages is the **outbox**.
 
-## Make it one write
+**Rule of thumb.** If a change must be announced, save the announcement in the same transaction as the change. Expect a message to be sent twice now and then, and make every receiver able to handle that.
 
-The fix is to stop writing to two systems. The event goes into an `outbox`
-table in the same database, in the same transaction as the order:
+## A simple example
 
 ```sql
 BEGIN;
 INSERT INTO orders (id, customer_id, total) VALUES ('o1', 'c1', 42.00);
-INSERT INTO outbox (id, event_type, payload, sent)
-  VALUES ('e1', 'OrderCreated', '{"order_id": "o1"}', false);
+INSERT INTO outbox (id, type, body, sent)
+  VALUES ('e1', 'order created', '{"order": "o1"}', false);
 COMMIT;
 ```
 
-A transaction is all-or-nothing, so after a crash you find both rows or neither.
-There is no state where `o1` exists without `e1`, and no state where `e1`
-exists without `o1`. The event also can't reach anyone before the order is
-durable, because nothing publishes it until a separate process, the **relay**,
-reads it from the table and sends it to the broker. The order service itself
-never talks to the broker.
+Every second, the relay looks for rows that haven't been sent, sends each one to the [message queue](/systems-and-infrastructure/message-queues) and marks it as sent.
 
-How does the relay find new rows? There are two common answers.
+If the service crashes before `COMMIT`, there's no order and no message. If it crashes afterwards, both rows are there, and the relay sends the message up to a second later.
 
-## Polling versus change data capture
+## A harder example
 
-**Polling** is the simple one. The relay runs a query on a timer, something like
-`SELECT ... FROM outbox WHERE sent = false ORDER BY id LIMIT 100`, publishes
-each row, then sets `sent = true`. You need nothing beyond the database you
-already run. The costs are latency (an event waits up to one polling interval),
-steady query load on the database even when nothing is happening, and care when
-you run several relays at once so they don't grab the same rows. Locking the
-rows you claim, for example with `FOR UPDATE SKIP LOCKED` in PostgreSQL, handles
-that last one.
+Now the relay itself crashes, right after sending `e1` and before marking it:
 
-**Change data capture (CDC)** reads the database's own change log instead, the
-log the database already keeps to feed replicas (PostgreSQL's write-ahead log,
-MySQL's binlog). A CDC tool such as Debezium tails that log, sees the committed
-`INSERT INTO outbox` as it appears, and publishes it. Events leave within moments
-of the commit, and there is no polling query and no `sent` column to update. The
-price is another moving part to run, plus database settings that expose the log
-(logical replication, in PostgreSQL's case).
+```text
+relay sends e1        the warehouse packs a box
+relay crashes         e1 still says "not sent"
+relay restarts        sends e1 again
+```
 
-Start with polling. Move to CDC when polling's latency or load starts to hurt.
+The gap between two systems is back, one step along. It can't be closed completely, but this side of it is safer: a message may arrive twice, and is never lost.
 
-## The price: at-least-once delivery
+So the warehouse has to notice repeats. It stores the ID of each message it has handled, in the same transaction as the work. When `e1` comes a second time, it's already there, and no second box is packed (see [Idempotency](/systems-and-infrastructure/idempotency)).
 
-Now the relay crashes after publishing `e1` but before marking it sent. On
-restart it sees an unsent row and publishes `e1` again. A CDC relay has the same
-gap: it can publish an event and die before it records how far into the log it
-has read. Either way the broker receives `OrderCreated` twice.
+As traffic grows, asking the database every second may become too slow or too much work. Then a tool such as Debezium can read the database's own log of changes, and pass on new outbox rows almost at once. This is **change data capture**. It's one more system to run, so start with the simple version.
 
-In general the relay can't close that gap on its own, because the relay and the
-broker are two systems again, which is the original problem one level down. Some
-brokers drop a repeat within a time window, but you can't count on that. So
-the outbox gives you **at-least-once** delivery: an event is never lost, and it
-may arrive more than once. The cure lives with the consumer. If shipping
-handles `OrderCreated` twice, it ships two boxes, unless the consumer is
-[idempotent](/systems-and-infrastructure/idempotency), meaning a repeat has no
-further effect. A common way is to record each event's `id` (here `e1`) as it is
-processed and skip any id it has already seen. A failed publish, meanwhile, is
-just retried later with
-[backoff](/systems-and-infrastructure/exponential-backoff).
+## Watch out for
 
-## When not to use it
-
-Two things limit the outbox. The first is that it needs the data and the event
-in the same database, since the shared transaction is the whole trick. If your
-state lives in a store with no multi-row transactions, you can't write both
-atomically. The second is cost: you now run a table, a relay and idempotent
-consumers. If losing the occasional event is harmless, say a best-effort
-analytics ping, a plain publish after the commit is simpler and fine.
-
-Also note what the outbox does not do. It makes one service's write and publish
-agree. A workflow spanning several services, where a failure must undo earlier
-steps, is a job for a [saga](/systems-and-infrastructure/saga-pattern), which
-often uses an outbox in each step.
-
-**Rule of thumb.** When a database change must be announced, commit the
-announcement in the same transaction and publish it from a relay, then make
-every consumer safe against seeing it twice.
-
-## Where you'll meet this
-
-In payments and checkout, saving an order and telling inventory and shipping
-about it have to happen together, and an outbox row committed alongside the
-order means a crash in between can't leave a saved order nobody hears about, or
-an announcement for an order that was never saved. A notification or email
-pipeline is often the consuming end of that same event: the confirmation email
-is triggered by what the relay publishes and, since delivery is at-least-once,
-has to cope with seeing it twice or the customer gets two emails.
+- **A table that only grows.** Delete sent rows regularly, or looking for unsent ones gets slower and slower.
+- **Two relays sending the same row.** If you run several, each must claim its rows first. In PostgreSQL, `FOR UPDATE SKIP LOCKED` does this.
+- **A relay that stops quietly.** Orders still work, so nobody notices. Set an alert on the age of the oldest unsent row.
+- **Using it when a lost message is harmless.** For a page-view count, just send the message after saving.
