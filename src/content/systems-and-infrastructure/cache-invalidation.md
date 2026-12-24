@@ -1,52 +1,57 @@
 ---
 title: Cache Invalidation
-summary: A cache keeps serving its old copy until something tells it the data changed, and delete-on-write, write-through and TTLs each bound that staleness differently.
+summary: A cached copy stays wrong until something removes it, so delete it when the data changes and give every copy an expiry time in case the delete is missed.
 date: 2026-09-14
 ---
 
-Say you run a shop, and the page for a mug shows its price, $20. Reading that price from the database on every page view is wasteful, so you keep a copy in a [cache](/systems-and-infrastructure/caching): a fast store that holds recently read values. Then you cut the price to $18. The database knows. The cache doesn't, and it will keep answering "$20", quickly and confidently, until something removes or replaces that copy.
+## The essentials
 
-**Cache invalidation** is the set of techniques for making that happen. It has a reputation for being hard, and the reason is that nothing in the system complains when it goes wrong. A stale answer looks exactly like a fresh one. So how do you decide when the copy is out of date? There are three common answers, and real systems usually combine them.
+Your shop keeps a mug's price, $20, in a [cache](/systems-and-infrastructure/caching), a fast store of copies, so that it doesn't ask the database on every page view. You cut the price to $18. The database knows, but the cache goes on answering "$20", and nothing reports an error.
 
-## Delete the entry when the data changes
+Getting rid of copies that are out of date is **cache invalidation**. Two methods do most of the work, and they cover for each other:
 
-The usual starting point is **cache-aside**: the application code manages the cache itself. A read checks the cache first, and on a miss (the key isn't there) it reads the database and stores the result. A write changes the database and then deletes the cached entry.
+- **Delete on write.** The code that changes the price also deletes the copy, and the next read fetches the new price.
+- **Expiry.** Every copy has a time limit, called its **TTL** (time to live). However it went wrong, it can't stay wrong for longer than that.
+
+**Rule of thumb.** Delete the copy when the data changes, and set a TTL no longer than you can stand the data being wrong. If you can't reach a copy to delete it, give the new version a new name.
+
+## A simple example
 
 ```python
 def get_price(mug_id):
     price = cache.get(f"price:{mug_id}")
     if price is None:
-        price = db.query("SELECT price FROM mugs WHERE id = ?", mug_id)
+        price = db.get_price(mug_id)
         cache.set(f"price:{mug_id}", price, ttl=300)
     return price
 
 def set_price(mug_id, new_price):
-    db.update("mugs", mug_id, price=new_price)
-    cache.delete(f"price:{mug_id}")  # delete, don't cache.set(new_price)
+    db.set_price(mug_id, new_price)
+    cache.delete(f"price:{mug_id}")
 ```
 
-Why delete instead of writing $18 straight into the cache? Because two price changes can arrive close together, and their cache writes can land in the opposite order from their database writes. If $18 reaches the database first and $15 second, but the cache sees $15 first and $18 second, the cache now holds $18 while the database holds $15, and it stays that way. A delete carries no value, so it can't leave a wrong one behind. The next read fetches whatever the database holds at that moment.
+At 1,000 views a second, a TTL of 300 seconds means one database read where there were 1,000 × 300 = 300,000. If someone changes the price directly in the database, skipping `set_price`, shoppers see the old one for at most 5 minutes.
 
-Delete-on-write is not airtight, though. Suppose a reader misses and reads $20 from the database. Before it stores that value, your write sets $18 and deletes the key. The slow reader then stores $20. The window is narrow, since the reader has to be slower than a write and a delete, but it is real, and the stale $20 now sits in the cache with a 300-second TTL, so it can be served for up to 5 minutes.
+The payment step should still read the price from the database. There, even a few seconds out of date is too long.
 
-## Update the cache on every write
+## A harder example
 
-**Write-through** sends every write to the database and the cache together, in the same request. The cache then holds the new value immediately, and the first read after the price change is already a hit. You pay for it on the write path, which now touches two systems, and two concurrent writes can still reach them in different orders unless writes to one key are made to take turns. It also fills the cache with every value written, including ones nobody reads again, yet only on writes: a mug whose price hasn't changed since the cache started, or whose entry was evicted, still needs the miss path from cache-aside. And a value changed by any path that skips the write-through code, such as a manual fix to the database, is never refreshed.
+Now you replace the mug's photo, `mug.jpg`. Copies are on the servers of a **CDN**, which keeps files close to users around the world, and in thousands of browsers.
 
-## Let the entry expire
+You can tell the CDN to drop its copies, which is called a **purge**. But you can't reach into anyone's browser. If you allowed browsers to keep the file for a year, some people will see the old photo for a year.
 
-The third answer is the **TTL** (time to live), a timer after which the cache drops the entry on its own. You saw it in the code above: `ttl=300`. A TTL doesn't depend on anyone remembering to invalidate, so it catches the cases the other two miss: the racing reader above, the manual database fix, the code path someone forgot. It puts a ceiling on how wrong an entry can be. A 300-second TTL means a mug can show the old price for at most 5 minutes after the last time that entry was stored.
+So don't replace the file. Build its name from its contents:
 
-The cost of a short TTL is more misses, and each miss is a database read. With 1,000 reads a second on one mug, a 300-second TTL means about one database read per 300 seconds for that entry instead of 300,000. A 5-second TTL means one per 5 seconds, which is still a large saving and much fresher. When a heavily read entry expires, many requests can miss at once and all hit the database; that failure is called a [cache stampede](/systems-and-infrastructure/thundering-herd-problem).
+```text
+before   <img src="/mug.a1f3.jpg">     may be kept for a year
+after    <img src="/mug.7c9e.jpg">     a new name, so nobody has an old copy
+```
 
-## Choosing between them
+Only the page that mentions the file has to be fresh. Give the page a short TTL, and the photos a long one.
 
-No strategy removes staleness. Each one decides how long a wrong answer can live. So the design question is how long this particular piece of data can be wrong. A mug's price on a browsing page can lag by a few seconds without harm. The same price at the moment of payment cannot, and that is a different read from a different place, not a tighter cache.
+## Watch out for
 
-In practice you combine them: delete on write to make the common case fresh, and a TTL on every entry to bound the cases the delete missed.
-
-**Rule of thumb.** Delete the cached entry when you write, give every entry a TTL as a backstop, and set that TTL to the longest staleness the data can tolerate.
-
-## Where you'll meet this
-
-At checkout, a cached price is fine for the page that shows it, but the charge reads the source of truth, so the charge is right even if the page lagged. In a news feed, cached timelines and counters can run seconds behind without anyone noticing, so a short TTL alone is often enough and no invalidation code is needed. A URL shortener caches redirects for a long time because destinations rarely change, which makes the rare disabled link the case that needs an explicit delete, since waiting for the TTL would keep serving it.
+- **Writing the new value into the cache.** When two price changes arrive close together, their cache writes can land in the wrong order and leave the older price behind. A delete can't leave a wrong value.
+- **A slow reader.** It can read $20 just before your change, and store it just after your delete. This is rare, but it's why every copy needs a TTL even when you delete on write.
+- **Everyone missing at once.** When a popular copy goes, many requests can go to the database together (see [Thundering Herd Problem](/systems-and-infrastructure/thundering-herd-problem)).
+- **A short TTL everywhere.** Each expiry costs a database read. Ask how long each kind of data may be wrong.

@@ -1,53 +1,48 @@
 ---
 title: CPU Caches
-summary: Why memory is a ladder from fast and small to slow and large, and why that makes an array of numbers beat a linked list of the same numbers.
+summary: Reading main memory is about 100 times slower than reading the CPU's own small caches, so data that is stored together and read in order is much faster.
 date: 2026-10-07
 ---
 
-Suppose you have ten million prices and want their sum. You can keep them in an array (values stored side by side) or in a linked list (each value in its own small block that points to the next). Both take time proportional to the number of prices, O(n) in [big-O notation](/computing-fundamentals/big-o-notation), so you'd expect a tie. They aren't close. Why?
+## The essentials
 
-This page covers the ladder of memory kinds, how the processor fetches from it a block at a time, and why that block makes the array fast and the list slow. How the operating system hands each program its memory in the first place is the job of [virtual memory](/computing-fundamentals/virtual-memory).
+You add up ten million prices, once from an array and once from a linked list, where each item points to the next. Both do the same number of additions. The array can finish many times faster.
 
-## The memory hierarchy
+The difference is in fetching the prices. Main memory (RAM) is slow compared with the CPU, so the CPU keeps recently used data in small, fast memories on its own chip. Those are its **caches**. When data isn't in them, the CPU mostly waits.
 
-Why not use one kind of memory? Because faster storage costs more per byte, so less of it fits near the processor. A computer stacks several kinds. At the top are **registers**, a few dozen slots inside the CPU. Just below them, still on the CPU chip, are the **caches**: small, fast memories in levels labelled L1, L2 and L3, with L1 smallest and fastest.
+It never fetches just one value from RAM. It brings in a whole block, usually 64 bytes, called a **cache line**. So reading one array item brings its neighbors along for free. The next item in a linked list could be anywhere.
 
-Below the chip sits **RAM**, main memory measured in gigabytes. Below RAM is an **SSD** (solid-state drive), which keeps data when the power is off.
+**Rule of thumb.** Store data that is used together side by side, and read it in order. Use an array unless you have measured a reason not to.
 
-Each step down is larger and slower. The [latency numbers](/engineering-practices/numbers-every-engineer-should-know) give the scale: an L1 reference is around 1 ns and a RAM reference around 100 ns. An addition takes about a nanosecond, so a sum that keeps missing the cache spends most of its time waiting on memory:
+## A simple example
 
-```text
-10,000,000 prices × 100 ns per RAM read = 1,000,000,000 ns = 1 second
-10,000,000 prices × 1 ns per cache read = 10,000,000 ns = 0.01 seconds
-```
-
-Your prices sit in RAM, so which of those two lines you get depends on how often the cache already holds the next price.
-
-## Cache lines and locality
-
-When the CPU needs a value, it checks the cache first. Finding it is a **hit**; not finding it is a **miss**, and the CPU waits while the data comes up from a lower level.
-
-A miss doesn't fetch one value. It fetches a whole **cache line**, a block of adjacent memory, typically 64 bytes. That bet pays off because of **locality**, the tendency of programs to reuse what they just touched:
-
-- **Spatial locality**: after you read an address, you probably read its neighbours next, and the line brought them along for free.
-- **Temporal locality**: data used a moment ago is likely needed again, so it's worth keeping close.
-
-Stored as 8-byte numbers in an array, your prices fit eight to a line:
+Reading from the fastest cache takes about 1 ns, and reading from RAM about 100 ns. Each price is 8 bytes:
 
 ```text
-64 bytes per line ÷ 8 bytes per price = 8 prices per line
+64 bytes a line ÷ 8 bytes a price = 8 prices for each trip to RAM
+
+array        10,000,000 ÷ 8 × 100 ns  ≈ 0.125 s
+linked list  10,000,000 × 100 ns      = 1 s      (each item somewhere new)
 ```
 
-One miss serves eight reads, so seven in eight reads hit. The access pattern is also so predictable that the CPU can start fetching upcoming lines before you ask (**prefetching**), which pushes the hit rate higher still. So the array stays near the fast line of the arithmetic above. The list is another story.
+The real gap is often bigger. The CPU notices that you're reading in order and starts fetching the next lines before you ask, which is called **prefetching**. In a list it can't, because it learns where the next item is only by reading the current one.
 
-## Why the linked list loses
+## A harder example
 
-A list node holds a price plus the address of the next node, 16 bytes in a language like C, double the array's 8 per price. The nodes were allocated one at a time and, in a long-running program, can sit anywhere in memory. Reading one tells you nothing about where the next is, so most of each cache line is wasted: you paid for 64 bytes and used 16 of them, and often the other 48 aren't even the prices you need next.
+So an array is enough? Now each price is part of a 64-byte product record, with a name, a stock count and more, and you have an array of ten million records. You still want only the sum of prices.
 
-Worse, the CPU can't prefetch. It learns the next address only by finishing the read of the current node, so each step can be a full trip to RAM, the slow line of the arithmetic above.
+```text
+array of records   one price in each 64-byte line   10,000,000 lines, 640 MB read
+array of prices    eight prices in each line         1,250,000 lines,  80 MB read
+```
 
-So both are O(n), but big-O ignores the constant cost per step, and here the constants can differ many times over. That's why an array is the default and a linked list earns its place only when you need cheap insertion in the middle. Measure before you decide.
+It's an array read in order, yet 7 of every 8 bytes fetched are wasted. Keeping the prices in an array of their own fixes that. Databases built for reports store each column separately for the same reason.
 
-The list is also bigger, 10,000,000 × 16 bytes = 160 MB against the array's 80 MB. That is trivial on a machine with gigabytes free, and a real problem on one without.
+But if you usually need one whole product at a time, the choice flips. The record keeps everything about it in a single line, while separate arrays would need a trip for each field.
 
-**Rule of thumb.** A read costs more the farther down the ladder it falls, so store data that is used together side by side and read it in order. For ten million prices, that means the array.
+## Watch out for
+
+- **Walking a grid the wrong way.** In most languages, a two-dimensional array stores each row in one piece. Looping down the columns jumps to a new line at every step, so loop along the rows.
+- **Trusting Big-O alone.** [Big-O](/computing-fundamentals/big-o-notation) describes how work grows with the number of items, and it's the same for the array and the list. It ignores what each step costs.
+- **Threads sharing a line.** Two threads updating different counters in the same 64 bytes keep taking the line from each other. Have each thread add into a local variable, and combine the results once at the end.
+- **Optimizing code that waits.** If the program spends its time on the network or a disk, none of this shows. Measure first.

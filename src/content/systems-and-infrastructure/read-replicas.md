@@ -1,111 +1,48 @@
 ---
 title: Read Replicas and Replication Lag
-summary: Extra read-only copies of a database spread read traffic across machines, at the price of copies that can briefly trail the primary.
+summary: Read-only copies of a database spread out the reads, at the price of slightly old answers, and do nothing for a database that is short of write capacity.
 date: 2026-09-21
 ---
 
-Picture a profile page on a busy app. Millions of people load profiles
-all day, and a few of them each minute change their display name. One
-database machine is struggling under all those page loads. What do you
-do?
+## The essentials
 
-You add copies. A **read replica** is a copy of a database that serves
-reads but not writes. The original, called the **primary**, is the
-machine that accepts writes. It records every change in an ordered log,
-and each replica receives that log and applies the same changes in the
-same order, so it stays a near-current copy. Profile page loads now
-spread across several replicas, which is the read-scaling move described
-in
-[Scaling Reads vs. Scaling Writes](/systems-and-infrastructure/scaling-reads-vs-scaling-writes).
+A photo app's database handles 20,000 photo views and 200 uploads a second, and it's struggling. Most of that load is reading, and a read can be answered from any copy that's recent enough. So add copies.
 
-Replicas add no write capacity. Every name change still goes through the
-primary, and each replica has to apply it as well, so a write-heavy
-system gains little from adding them.
+A copy that follows the original and serves only reads is a **read replica**. The original, which takes every write, is the **primary**.
 
-## Who decides where a query goes?
+Changes reach a replica a moment late, usually milliseconds but sometimes seconds. That delay is **replication lag**.
 
-Not the database. The application, a driver, or a proxy in front of the
-database does. The simplest scheme keeps two connection settings, one
-for the primary and one for the pool of replicas, and sends queries that
-only read to the second. A read that must be fresh, or that runs inside
-a transaction that also writes, goes to the primary.
+Replicas don't help with writes, because every replica has to apply every write too. For those, you either split the data across machines ([sharding](/systems-and-infrastructure/partitioning-vs-sharding)) or combine many small writes into fewer ([batching](/systems-and-infrastructure/batching-and-asynchronous-writes)).
 
-## Does the primary wait for its replicas?
+**Rule of thumb.** Find out whether reads or writes are the problem first. For reads, add replicas or a [cache](/systems-and-infrastructure/caching), and decide for each read whether a slightly old answer is fine. For writes, shard or batch.
 
-That is the choice between two modes. With **asynchronous** replication,
-the primary commits a write and acknowledges it without waiting for any
-replica. Writes stay fast and a slow or dead replica holds nothing up,
-but a replica is always slightly behind. With **synchronous**
-replication, the primary waits until at least one replica confirms the
-change before acknowledging. An acknowledged write then survives the loss
-of the primary machine, as long as failover promotes a replica that confirmed it, but every write pays a network round trip, and an
-unreachable replica can stall writes, depending on configuration.
+## A simple example
 
-"Confirms" varies by database and setting. Some confirm only that the
-change was received, and a replica that has received a change may not
-have applied it yet, so it can still serve old data. Most read replicas
-are asynchronous, since the point is cheap read capacity.
+The photo app adds five replicas and sends all photo views to them:
 
-## What goes wrong on the profile page?
+```text
+                 reads a second       writes a second
+primary          0                    200
+each replica     20,000 ÷ 5 = 4,000   200
+```
 
-The delay between a write landing on the primary and appearing on a
-replica is **replication lag**. It is often milliseconds, but it grows
-with write bursts, a slow network, or a replica busy with a large query,
-and it can reach seconds or more.
+The database doesn't do this routing for you. Typically the application keeps two connections, one to the primary and one to the replicas, and picks one for each query.
 
-Now a user renames themselves and the page reloads. The write went to the
-primary, the reload read from a replica the change hasn't reached, and
-the old name appears. The save looks lost. This is a failure to **read
-your own writes**. A second oddity: two reloads in a row can land on
-different replicas, and if the second is more delayed, the name flips
-back to the old one, so data seems to go back in time.
+## A harder example
 
-Remedies, each with a cost:
+A user renames a photo and the page reloads. The write went to the primary, but the reload read from a replica that hasn't caught up, so the old name appears and the save looks lost. The app has failed to let the user **read their own writes**.
 
-- Send a user's reads to the primary for a short window after they
-  write. This puts load back on the primary.
-- Have the application remember the log position of a user's last write,
-  and read only from a replica that has reached it. This takes more
-  bookkeeping, and a replica that is far behind forces a fallback to the
-  primary.
-- Pin a user to one replica. That stops the name flipping back, but does
-  nothing about the first reload missing the new name, and if that
-  replica fails the user moves to another with a different lag.
-- Send reads that must be correct, such as a balance check before a
-  withdrawal, to the primary every time.
+One fix is to send a user's reads to the primary for a few seconds after they save something. Everyone else can see the old name a moment longer.
 
-A cache can return stale answers in the same way; see
-[Caching](/systems-and-infrastructure/caching) and
-[Cache Invalidation](/systems-and-infrastructure/cache-invalidation).
+Then the app adds a view counter, and every view becomes a write. Now 20,000 extra writes a second hit the primary, and more replicas won't help.
 
-## What if the primary dies?
+Batching will. Each of the 10 app servers counts views in memory and saves its totals once a second. However popular a photo gets, it costs at most 10 writes a second, so 500 photos being watched cost at most 5,000 instead of 20,000. It helps most when the views pile onto the same photos.
 
-A replica can be **promoted**: it stops following the old primary, starts
-accepting writes, and the other replicas and the application are pointed
-at it. With asynchronous replication, the promoted replica may be missing
-the last few writes the old primary acknowledged. If a user's rename was
-among them, it is gone unless someone reconciles it by hand.
+The price is that a crash loses up to a second of that server's counts, which is fine for views but not for payments.
 
-A second danger is the old primary coming back still believing it is in
-charge, leaving two machines accepting writes, which is **split-brain**.
-Setups guard against it with **fencing**, which cuts the old primary off
-so it cannot write, and they try to tell real failure from a brief
-network hiccup before promoting. Automating all of this is a topic of
-its own; see
-[Self-Healing Systems](/systems-and-infrastructure/self-healing-systems).
+## Watch out for
 
-**Rule of thumb.** Add replicas when reads dominate and slightly old
-answers are acceptable, and decide for each read whether it can be stale.
-Anything that must see the user's own write, or must be exactly right,
-reads from the primary or from a replica known to have caught up.
-
-## Where you'll meet this
-
-A news feed fits replicas well, because nobody notices a timeline that is
-a second old, and its one trouble spot is the
-author's view of their own post is the one read that needs the primary or
-a caught-up replica. A URL shortener has a sharper version, since a new
-link is often opened moments after creation, and a lagging replica
-answers "not found" for a link that exists. In payments, order history
-can come from a replica, while a check that funds or stock remain before
-charging belongs on the primary.
+- **Losing writes when the primary dies.** A replica can be promoted to take over. But most copying is **asynchronous**: the primary confirms a write before any replica has it, so the newest writes can vanish. With **synchronous** copying it waits for a replica first, which is safer but slows every write.
+- **Two primaries at once.** If the old primary was only unreachable, both may accept writes and their data drifts apart. Cut the old one off before promoting (see [Self-Healing Systems](/systems-and-infrastructure/self-healing-systems)).
+- **Decisions based on old data.** Check a balance or remaining stock on the primary, not on a replica.
+- **Lag that grows unnoticed.** A burst of writes or one huge query can put a replica far behind. Monitor lag, and stop sending reads to a replica that's too old.

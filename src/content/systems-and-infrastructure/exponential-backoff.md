@@ -1,53 +1,52 @@
 ---
 title: Exponential Backoff and Jitter
-summary: A retry delay that grows after each failure and is randomized per client, so a struggling service gets room to recover instead of a second wave of traffic.
+summary: After a failure, wait longer before each retry and make the wait random, so that a struggling service isn't hit by everyone at once.
 date: 2026-09-14
 ---
 
-Say you run a thousand email workers, and they all send through one provider. The provider hits trouble and starts answering every request with an overload error. Each worker has to decide what to do with the message it just failed to send. Dropping it loses mail, so it will retry. The question is when.
+## The essentials
 
-**Exponential backoff** is the answer to "when": wait longer after each consecutive failure, with the wait growing by a constant factor (usually doubling), roughly `base × 2^attempt`. **Jitter** is randomness added to that wait. You need both, and the reasons show up one failure at a time.
+A thousand of your workers send email through one provider. It gets overloaded and starts refusing requests. If every worker retries at once, the provider gets even more traffic at the moment it can least handle it.
 
-## Why not retry immediately?
+Two changes make retries safe for it:
 
-Because the failure was probably caused by load, and an instant retry is more load. Your thousand workers each fail once, each retry right away, and the provider now sees two requests per message when it could barely handle one. A fixed pause, say one second between tries, is better but still wrong. If the provider needs ten seconds to recover, every worker still arrives once a second, so the provider never gets a quiet moment.
+- **Wait longer each time**, usually doubling: 1 second, then 2, 4, 8. A short hiccup is over quickly, and a long outage gets less and less traffic. That's **exponential backoff**.
+- **Make the wait random.** All the workers failed at the same moment, so with the same waits they'd all come back at the same moment too. The randomness is called **jitter**.
 
-So the delay should grow. The first retry comes quickly, since most failures are brief blips. If that fails too, the problem is probably bigger, so wait longer, and again longer after that. With doubling, a client that keeps failing waits 1 second, then 2, 4, 8, 16, and its traffic to the provider shrinks quickly.
+**Rule of thumb.** Before each retry, wait a random time between zero and a limit that doubles, up to a maximum. Stop after a fixed number of tries. Retry only if the error could go away and repeating the action is safe.
 
-## Is growing the delay enough?
-
-No, and this surprises people. Your thousand workers all failed at the same moment, because the provider failed for all of them at once. They all use the same formula, so they all compute the same delay. All thousand wait one second and retry together, and the provider, still struggling, fails all thousand again. Then all thousand wait two seconds and arrive together again. You have turned a steady stream into synchronized spikes, each as large as the original burst. This is a **thundering herd**: many clients acting at the same instant ([the thundering herd problem](/systems-and-infrastructure/thundering-herd-problem) covers the other ways it happens).
-
-Jitter breaks the lockstep. Instead of every worker waiting exactly 4 seconds, each draws its own delay at random, so the thousand retries spread out over the window and the provider sees a smear of requests instead of a wall.
-
-## The usual formula: full jitter
-
-The common version is called **full jitter**. It picks the delay uniformly at random between zero and the exponential value, rather than adding a small random offset to it:
+## A simple example
 
 ```python
-import random
-
-def backoff_delay(attempt, base=1.0, cap=30.0):
-    ceiling = min(cap, base * (2 ** attempt))
-    return random.uniform(0, ceiling)
+def wait_before_retry(failures, base=1, longest=30):
+    limit = min(longest, base * 2 ** (failures - 1))
+    return random.uniform(0, limit)
 ```
 
-Trace it for the workers, counting `attempt` from 0. After the first failure the ceiling is 1 second, so the thousand retries land anywhere in a one-second window. After the fourth failure the ceiling is 8 seconds, so if all 1,000 are still failing they spread across 8 seconds, about 125 arrivals per second, where a fixed schedule would send all 1,000 in one instant. The `cap` stops the ceiling growing forever: from attempt 5 on it holds at 30 seconds, so no worker goes silent for minutes.
+```text
+failures so far   1    2    3    4    5    6 or more
+limit             1 s  2 s  4 s  8 s  16 s 30 s
+```
 
-A small offset on top of the exponential value (say, 4 seconds plus or minus 10 percent) also spreads the retries, but only slightly, and the clients stay roughly clustered. Drawing from the whole range from zero up spreads them far more evenly, and it costs one `uniform` call.
+Suppose all 1,000 workers have now failed four times. Without the random part, all 1,000 come back in the same instant, 8 seconds later. With it, they spread over those 8 seconds, which is 1,000 ÷ 8 = 125 a second.
 
-## What else a real retry loop needs
+## A harder example
 
-The delay is only part of it, and three more rules keep the loop from doing harm:
+One of the errors isn't a refusal. The request timed out, so the provider may have sent the email and only its reply was lost. If you retry, the customer may get it twice. For an email that's annoying. For a payment it's serious.
 
-- **Retry only errors that can succeed later.** An overload (HTTP 503), a rate limit (429) or a timeout is worth retrying. A rejected address or a malformed request fails the same way every time.
-- **Cap the number of attempts.** After, say, eight tries, stop and hand the message to a place where it can be inspected, such as a [dead letter queue](/systems-and-infrastructure/message-queues#dead-letter-queues). Retrying forever hides an outage inside a growing backlog.
-- **Respect the server's hint.** If the provider replies with a `Retry-After` header saying how long to wait, use it instead of your own guess.
+Waiting longer doesn't help here, because the question isn't when to retry but whether it's safe to. Send an ID with each message that stays the same on every try, so that the provider can spot the repeat (see [Idempotency](/systems-and-infrastructure/idempotency)).
 
-A timeout also leaves you unsure whether the first attempt went through. If the retry can send the email twice, backoff alone is unsafe, and you need [idempotency](/systems-and-infrastructure/idempotency) so a duplicate is harmless. Backoff decides when the retry goes out, idempotency decides whether sending it is safe.
+Another message fails because the address is misspelled. It'll fail every time, so don't retry it at all. Sort the errors first:
 
-**Rule of thumb.** Retry with a delay that doubles up to a cap, draw each delay at random from zero up to that ceiling, and stop after a fixed number of attempts.
+```text
+overloaded (503), too many requests (429)   retry with backoff
+timed out                                   retry, if repeating is safe
+bad request, address refused                don't retry, report it
+```
 
-## Where you'll meet this
+## Watch out for
 
-A notification or email pipeline retries sends against a provider that is throttling or briefly down, and without jitter its workers fall into step and keep the provider down for as long as they stay synchronized. In payments and checkout, a client that times out on a charge request retries it, and does so safely only when the payment is idempotent. In chat and messaging, a server restart drops every connection at once, and clients reconnecting with jittered backoff arrive spread out instead of as one spike.
+- **Retrying forever.** It hides an outage inside a growing pile of work. Set a limit, then put the message aside for someone to look at (see [Message Queues](/systems-and-infrastructure/message-queues)). Make it outlast a normal outage: with the waits above, eight tries end within 1 + 2 + 4 + 8 + 16 + 30 + 30 = 91 seconds.
+- **Ignoring the server's advice.** A `Retry-After` header says how long to wait. Use it in place of your own guess.
+- **Retries at every level.** If three services in a row each try 3 times, one failure can become 3 × 3 × 3 = 27 calls. Retry in one place.
+- **A long outage.** Backoff slows each worker down, but they all keep trying. A [circuit breaker](/systems-and-infrastructure/circuit-breaker) stops the calls altogether for a while.

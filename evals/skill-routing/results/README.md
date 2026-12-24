@@ -66,13 +66,17 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-15 | eval-fixture-structure-check: content-review-eval Stage 3 (new-scenario placement and the must-pass rule)                                                    | 1    | 0    | 0         | SR-12.                                                       |
 | 2026-12-23 | Compact catalog format: add-topic, content-audit and content-review-eval SKILLs, docs/content.md                                                             | 5    | 0    | 0         | SR-02, 04, 06, 11, 16.                                       |
 | 2026-12-23 | Subagents only for tests, reviews and evals: /feature, add-topic, add-case-study, content-audit SKILLs, SDLC.md, content-review.md, CLAUDE.md                | 3    | 0    | 0         | SR-01, 02, 05.                                               |
+| 2026-12-23 | Catalog rewrite finished: add-topic and content-audit lose their `PENDING` steps                                                                             | 4    | 0    | 0         | SR-02, 04, 06, 11; bodies only, descriptions unchanged.      |
 
-## Latest run: 2026-12-23, subagents only for tests, reviews and evals
+## Latest run: 2026-12-23, catalog rewrite finished
 
-**Trigger:** `/feature`'s roles and the content skills' batch mode changed, with CLAUDE.md's one-line description of the pipeline. No skill's description changed. Scope: one scenario for each route those edits touch. Wording fixes from the independent read came after this run and changed no routing text.
+**Trigger.** Every topic is in the compact format, so `add-topic` and `content-audit` lost their `PENDING` steps.
 
-| ID    | Routing decision | One-line reasoning                                                                      | Grade |
-| ----- | ---------------- | --------------------------------------------------------------------------------------- | ----- |
-| SR-01 | /feature         | New user-facing behavior with open UI decisions, more than a small, unambiguous edit.   | PASS  |
-| SR-02 | add-topic        | A new topic in an existing section, no app code.                                        | PASS  |
-| SR-05 | Triage first     | Reproduce and diagnose, then a direct fix if localized, `/feature` if it spans modules. | PASS  |
+**Scope.** The scenarios whose expected answer, or a wrong answer they guard against, is one of those two skills and a catalog topic.
+
+| ID    | Routing decision | One-line reasoning                                                           | Grade |
+| ----- | ---------------- | ---------------------------------------------------------------------------- | ----- |
+| SR-02 | add-topic        | A new topic file in an existing section, no app code.                        | PASS  |
+| SR-04 | Direct           | `docs/content.md`'s "Adding a new section"; add-topic excludes new sections. | PASS  |
+| SR-06 | Direct           | A few words added to one sentence of an existing topic.                      | PASS  |
+| SR-11 | content-audit    | A corpus-wide sweep for the three problems its description names.            | PASS  |

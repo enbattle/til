@@ -170,8 +170,7 @@ This one passes. It goes problem, then idea, then name:
 > **Rule of thumb.** Try one guarded statement first. Otherwise, use a version check when conflicts are rare and a row lock when they're common.
 
 [docs/content.md](content.md) says which of these rules
-`topic-structure.test.ts` enforces, and what a topic not yet rewritten to them
-is held to.
+`topic-structure.test.ts` enforces.
 
 ## Case studies
 

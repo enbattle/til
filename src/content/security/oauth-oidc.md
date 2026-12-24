@@ -1,83 +1,45 @@
 ---
 title: OAuth 2.0 and OpenID Connect
-summary: How a third-party app gets scoped, revocable access to your data without ever seeing your password, and what OpenID Connect adds so the same exchange can log you in.
+summary: OAuth lets an app use some of your data on another service without your password, and OpenID Connect adds a trustworthy answer to who you are.
 date: 2026-09-15
 ---
 
-Say a scheduling app called Meetly wants to read your calendar so it can suggest free times. How can it do that without you handing over your password, and how can you take its access back later?
+## The essentials
 
-This page shows what the obvious answer, the password, costs, builds the flow that replaces it, closes its two holes, covers how long access lasts, and ends with the step that lets the same flow log you in.
+A scheduling app called Meetly wants to read your calendar. You could give it your password, but then it could read your email too, and the only way to stop it would be to change the password.
 
-## Why not just give Meetly your password
+Instead, the calendar service asks you directly: "Let Meetly read your calendar?" If you agree, it gives Meetly a separate key that opens only that, for a limited time, and that you can cancel. The key is an **access token**, and what it allows is its **scope**.
 
-The password hands Meetly everything, forever: your email, your files, your ability to change the password. The only way to take that access back is to change the password, which breaks every other app you gave it to.
+The standard way of handing over such a key is **OAuth 2.0**. It says what an app may do. It doesn't tell the app who you are. **OpenID Connect (OIDC)** adds that, and is what "Log in with Google" uses.
 
-What you want is a spare key that opens one door and that you can cancel alone. That key is an **access token**, a string that means "this app may read this user's calendar until 3:00 p.m." The door it opens is its **scope**, a permission string like `calendar.read`. Ask for the minimum: Meetly only reads events, so it shouldn't request edit permission. A leaked token then does less.
+**Rule of thumb.** Use OAuth when an app needs limited access to data it doesn't own. Add OIDC when it also needs to know who the user is. For your own app and your own server, a plain [login session](/security/jwt) is simpler.
 
-Someone has to check you and issue that key, without Meetly seeing your password.
+## A simple example
 
-## Who is involved
+```text
+1. Meetly sends your browser to the calendar service, asking for
+   the scope "read calendar".
+2. You log in there and agree. Meetly never sees your password.
+3. The service sends your browser back to Meetly with a one-time code.
+4. Meetly's server swaps the code for an access token.
+5. Meetly calls the calendar service with the token.
+```
 
-Four parties take part:
+Why the code, and not the token itself? Step 3 passes through your browser, where the address can end up in its history and in logs. The code is short-lived and works once.
 
-- **Resource owner**: you, the person who owns the calendar data.
-- **Client**: Meetly, the app asking for access.
-- **Authorization server**: the service that signs you in, asks for your consent and issues tokens.
-- **Resource server**: the calendar API, which accepts a token and returns data.
+Access tokens often last about an hour. To avoid asking you again, the service can also give Meetly a **refresh token**, used only to get new access tokens.
 
-The protocol that moves a token between them is **OAuth 2.0**. The question is how the token travels.
+## A harder example
 
-## How Meetly gets its token
+Meetly releases a phone app. Now the code comes back to the phone, where a malicious app might grab it and swap it first. Meetly's server could prove itself with a password, but a phone app can't hide one, since anyone can take the app apart.
 
-The simplest design sends you to the authorization server, and when you approve, redirects your browser back to Meetly with the access token in the URL. It fails because everything that crosses your browser lands in history, server logs and `Referer` headers (which tell the next site where you came from), where a token is easy to steal.
+So the app makes up a random secret for each login. In step 1 it sends only a [hash](/computing-fundamentals/encoding-hashing-and-encryption) of the secret, a fingerprint that can't be reversed. In step 4 it sends the secret itself, and the service checks that they match. A stolen code is useless without it. This is **PKCE** (said "pixy"), and it's now advised for every app, not only on phones.
 
-So the redirect carries something useless on its own, a short-lived, single-use **authorization code**, and Meetly trades it for the token on a direct request. This is the **authorization code flow**, the standard for web and mobile apps:
+Then Meetly adds "Log in with…". It must not treat an access token as proof of who you are, because that token could have been issued to another app. With OIDC it also gets a signed statement of who you are and which app it's for, called an **ID token**, and checks that it names Meetly.
 
-1. Meetly redirects your browser to the authorization server's `/authorize` endpoint. The URL carries Meetly's `client_id`, a `redirect_uri` to come back to, and the `scope` it wants.
-2. You sign in with the authorization server, not with Meetly, and approve the scope.
-3. The server redirects your browser back to `redirect_uri` with the authorization code.
-4. Meetly's backend sends the code, and its client secret if it has one (a password the backend uses to prove itself), to the server's `/token` endpoint and receives an access token.
-5. Meetly calls the calendar API with `Authorization: Bearer <access token>`.
+## Watch out for
 
-So the browser only carries a code that is worthless without step 4. Two gaps remain.
-
-## Closing two gaps
-
-The first gap: an attacker tricks your browser into completing a flow Meetly never started. The fix is a `state` parameter. Meetly generates a random string in step 1 and checks that it comes back unchanged in step 3. If it doesn't, Meetly drops the response. This is [CSRF](/security/csrf) protection for the redirect.
-
-The second gap: someone steals the code in transit and redeems it first. **PKCE** (Proof Key for Code Exchange, said "pixie") closes it. Before step 1, Meetly makes a random secret string, the `code_verifier`, and keeps it.
-
-In step 1 Meetly sends only a hash of it, a one-way scramble, as the `code_challenge`. In step 4 it sends the raw verifier, and the server hashes it and compares. A thief with the code but not the verifier gets nothing.
-
-PKCE matters most for **public clients**, such as single-page and mobile apps, which can't keep a client secret because anyone can read the code they ship. Use it for every client.
-
-What is left is how long the token should live.
-
-## Short-lived tokens and refresh
-
-An access token lives minutes to an hour, so a leaked one soon stops working. It may be an opaque random string or a [JWT](/security/jwt), which the resource server can check without calling anyone.
-
-To avoid hourly consent, the server also issues a **refresh token**, long-lived and exchanged at `/token` for a fresh access token with no consent screen. Keep it server-side or in secure device storage. Have the server issue a new one on each use (**rotation**), so a stolen copy is detected when both copies are used.
-
-Meetly can read your calendar, but doesn't know who you are.
-
-## From "what" to "who"
-
-OAuth is **delegated authorization**: it proves what an app may do and says nothing about who you are. Suppose Meetly also wants a "Log in with..." button. The access token can't serve, since it isn't defined to carry an identity.
-
-**OpenID Connect** (OIDC) is a thin layer on OAuth 2.0 that adds authentication. Meetly adds the `openid` scope to the same step 1. The token response gains an **ID token**, a JWT of identity claims:
-
-- `sub`, a stable user ID;
-- `iss`, who issued the token;
-- `aud`, which client it is for;
-- often `email` and `name`.
-
-Meetly checks the signature, that `iss` and `aud` match, and that it hasn't expired (`exp`). It can also send the access token to a `/userinfo` endpoint for more profile detail. Google's "Log in with..." button is this. Key your accounts on `iss` plus `sub`, never on email, which can change.
-
-## What goes wrong
-
-- Trusting an access token as proof of identity, the mistake the ID token exists to prevent.
-- Skipping the `state` check or PKCE, or shipping a client secret in a single-page app.
-- Long-lived access tokens, which make revocation slow.
-
-**Rule of thumb.** Use OAuth when an app needs limited access to data it doesn't own, and add OIDC when it also needs to know who the user is. For a first-party app talking to its own backend, plain [session or token login](/security/jwt) is usually enough.
+- **Skipping the `state` value.** Send a random value in step 1, and check that the same one comes back in step 3. Otherwise an attacker can slip their own login into your user's browser, a form of [CSRF](/security/csrf).
+- **Asking for more than you need.** A leaked token can do whatever its scope allows.
+- **Matching accounts by email.** Addresses change, and may not be verified. Use the ID token's issuer and user ID (`iss` and `sub`) together.
+- **Writing it yourself.** The details are easy to get wrong. Use a well-tested library.

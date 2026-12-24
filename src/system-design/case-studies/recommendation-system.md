@@ -176,6 +176,6 @@ About 75 clicks gives the ranker something to learn from.
 ## Likely follow-ups
 
 - **What does a new user see?** Topics picked at sign-up, else the regional trending list, until her own watches take over.
-- **How do you stop a new user model meeting an old index?** Embeddings only compare within one trained model. A **serving pointer**, a record naming the user-model, index and ranker versions, flips by a conditional write ([optimistic locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking)) once every replica has loaded the index, and each request keeps the versions it began with.
+- **How do you stop a new user model meeting an old index?** Embeddings only compare within one trained model. A **serving pointer**, a record naming the user-model, index and ranker versions, flips by a conditional write ([optimistic locking](/systems-and-infrastructure/race-conditions)) once every replica has loaded the index, and each request keeps the versions it began with.
 - **What if the feature store is down?** Serve a regional popular list from memory with `personalized: false`, the "some list" requirement. A [circuit breaker](/systems-and-infrastructure/circuit-breaker) stops calls to it.
 - **How does a replayed event not double a count?** Stream jobs drop repeated `event_id`s and write computed values ("clicks_1h is 812 as of 19:05"), not increments ([idempotency](/systems-and-infrastructure/idempotency)).

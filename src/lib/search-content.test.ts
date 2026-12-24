@@ -32,7 +32,8 @@ const row = (title: string, path: string, label: string) => ({ title, path, labe
 // a topic and a case study at once, or is the exact title of one kind. A
 // content change that moves these results is a reason to re-record them, not
 // to change search; "hash" was re-recorded on 2026-10-14 when Virtual Memory
-// was split out of CPU Caches.
+// was split out of CPU Caches, and on
+// 2026-12-23 when Workflow Engines merged into Sagas and Workflow Engines.
 const RECORDED: [string, ReturnType<typeof row>[]][] = [
   [
     'prompt engineering',
@@ -64,13 +65,18 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Systems and Infrastructure',
       ),
       row(
+        'Worker Pools',
+        '/systems-and-infrastructure/worker-pools',
+        'Systems and Infrastructure',
+      ),
+      row(
         'Design a Notification System (like a push, email and SMS service)',
         '/system-design/notification-system',
         'System Design',
       ),
       row(
-        'Worker Pools',
-        '/systems-and-infrastructure/worker-pools',
+        'Backpressure',
+        '/systems-and-infrastructure/backpressure',
         'Systems and Infrastructure',
       ),
     ],
@@ -94,14 +100,14 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'System Design',
       ),
       row(
-        'Distributed Locks',
-        '/systems-and-infrastructure/distributed-locks',
+        'Idempotency',
+        '/systems-and-infrastructure/idempotency',
         'Systems and Infrastructure',
       ),
       row(
-        'Virtual Memory',
-        '/computing-fundamentals/virtual-memory',
-        'Computing Fundamentals',
+        'Sagas and Workflow Engines',
+        '/systems-and-infrastructure/saga-pattern',
+        'Systems and Infrastructure',
       ),
       row(
         'Git Rebase vs. Merge',
@@ -109,14 +115,14 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Engineering Practices',
       ),
       row(
-        'Workflow Engines and Durable Execution',
-        '/systems-and-infrastructure/workflow-engines',
+        'Outbox Pattern',
+        '/systems-and-infrastructure/outbox-pattern',
         'Systems and Infrastructure',
       ),
       row(
-        'Design a Ticket Booking System (like Ticketmaster)',
-        '/system-design/ticket-booking',
-        'System Design',
+        'Backpressure',
+        '/systems-and-infrastructure/backpressure',
+        'Systems and Infrastructure',
       ),
     ],
   ],
@@ -133,11 +139,6 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Design a Web Search Engine (like Google Search)',
         '/system-design/search-engine',
         'System Design',
-      ),
-      row(
-        'Focus and Distraction',
-        '/focus-and-attention/why-you-cant-focus-anymore',
-        'Focus and Attention',
       ),
       row('RAG Evaluation', '/ai-and-ml/rag-evaluation', 'AI and Machine Learning'),
       row(

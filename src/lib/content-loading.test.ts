@@ -38,10 +38,10 @@ describe('TOPICS is metadata only (criterion 1)', () => {
   // docs/specs/topic-read-time.md, criteria 2 and 3: the count comes from the
   // build-time `?words` view (each item's `words` is checked against that view
   // in words-view.test.ts, for all three collections).
-  it('makes every topic a read of five minutes or less (read-time criterion 3)', () => {
+  it('makes every topic a read of three minutes or less (read-time criterion 3)', () => {
     for (const topic of TOPICS) {
       const id = `${topic.section}/${topic.slug}`;
-      expect(readingMinutes(topic.words), id).toBeLessThanOrEqual(5);
+      expect(readingMinutes(topic.words), id).toBeLessThanOrEqual(3);
     }
   });
 

@@ -1,49 +1,46 @@
 ---
-title: AI Agents
-summary: An agent is a language model run in a loop that picks its own next step from what the last step returned, which pays off for open-ended multi-step tasks and costs more everywhere else.
+title: AI Agents and Tool Use
+summary: A model only writes text, so it asks your code to act for it, and an agent is that exchange run in a loop where the model picks each next step.
 date: 2026-09-14
 ---
 
-Suppose you ask an assistant, "Why did checkout errors spike last night?" A chatbot can only answer from what it already knows, so it offers general reasons that checkouts fail. You wanted the reason in your own system, which means somebody has to open the error logs, find when the spike began, and check what changed around then. An **AI agent** is a language model set up to do that digging itself.
+## The essentials
 
-## What is the loop?
+A customer writes to your shop's assistant: "Where is order 4417, and can I get a refund?" A language model can't answer alone. It only produces text, so it can't see your orders or move money.
 
-An agent is a language model run inside a loop. You give it a goal and a set of tools. A **tool** is a function the model can ask the surrounding program to run, such as a log search or a file read ([Tool Use and Function Calling](/ai-and-ml/tool-use-function-calling) covers how that request works). Each pass through the loop has the same shape:
+So you give it a list of functions it may ask for. It replies with a request to call one, your code runs it, and your code hands back the result. Each function is a **tool**, and the exchange is **tool use**, or **function calling**. The model never runs anything itself.
 
-1. The model looks at the goal and everything that has happened so far.
-2. It decides on one next action, usually a tool call.
-3. The program runs the tool and appends the result to what the model sees.
-4. Back to step 1, until the model answers instead of calling a tool, or a cap on steps or time stops it.
+Now repeat that in a loop, letting the model choose each step from what the last one returned, until it has an answer. That's an **AI agent**.
 
-For the checkout question, the first pass might search the logs for errors in the last day. The result shows the errors began just after midnight, all from the payment step. The second pass reads the deploy history around midnight and finds a payment-service release at 11:58 pm. The third reads that release's diff and spots a changed timeout. Now the model has an answer. Nobody scripted those three steps in advance, because each one depended on what the previous one returned.
+**Rule of thumb.** Use an agent when the next step depends on the last result, and have a person approve any step that's hard to undo. If the steps are always the same, write them as code. Either way, put the safety checks in your code, not in the prompt.
 
-That dependence is the whole difference from ordinary code. A script runs steps its author wrote before the task existed. An agent chooses the next step at run time, based on what it just learned.
+## A simple example
 
-## What does the model need to carry that out?
+Answering "Where is order 4417?" takes one tool:
 
-Three things have to work, and the loop supplies none of them for free.
+```text
+You offer    lookup_order(order_id)
+             "Find an order by its number. Returns status, items and total."
+Model asks   lookup_order("4417")
+Code returns { status: "shipped", total: 59.00 }
+Model says   "Order 4417 has shipped."
+```
 
-**Tools** give it something to act with. Without them the loop has nothing to run, and the model can only talk.
+The model chooses by reading the name, description and parameters, so say what the tool does and when not to use it. Give each tool one job, and offer only the ones the task needs. Every description takes space in the [context window](/ai-and-ml/context-window), and similar tools are easy to mix up.
 
-**Planning** is deciding what to do next, and revising when a result surprises it. If the log search had shown errors from three different services, a good agent drops its payment hypothesis and widens the search. Some designs ask the model to write out a plan first; others let it decide one step at a time. Either way it stays the model's judgment, so it can be wrong.
+## A harder example
 
-**Memory** is how earlier results stay visible. Usually that just means the transcript so far, which sits in the model's [context window](/ai-and-ml/context-window), the limited amount of text it can read at once. A long investigation can fill that window, so agents often keep notes outside it or summarize older steps. Anything dropped is something the agent can no longer reason about.
+The customer replies that the parcel never came. The agent looks up the tracking, sees it was delivered to an old address, checks when the address was changed, and decides a refund is due. You couldn't have scripted those steps, because each one depended on the last.
 
-## When does the loop earn its cost?
+But `refund_order` moves money, and the model can be wrong or be tricked by text it reads ([prompt injection](/ai-and-ml/prompt-injection)). So your code has to hold the line:
 
-Every pass is another model call, so an agent is slower and costs more than a single call, and its cost is hard to predict because you don't know how many passes it will take. That price is worth paying when the path to the answer really is unknown in advance: debugging, research across many sources, a task where each result changes what to ask next.
+- Take the customer from the logged-in session, never from the model, and refuse orders that aren't theirs.
+- Refuse any amount above the order's total.
+- Ask a person to approve the refund with a button the model can't press.
 
-It is a poor fit when the steps are always the same. If every refund request needs the same four lookups in the same order, write those four lookups as code and call the model only where language understanding is needed. That version is faster, cheaper and easier to test. It is also a poor fit where a wrong action can't be undone and nobody reviews it first, since an agent that acts for many steps can build each step on an earlier mistake before anyone looks.
+## Watch out for
 
-## What goes wrong, and what do you do about it?
-
-Our checkout agent shows the main failures. It might chase the wrong lead for ten passes, call the same tool over and over, or announce an answer its evidence doesn't support. Four habits contain most of this:
-
-- **Cap the loop.** Set a maximum number of passes and a time limit, so a confused agent stops instead of running up a bill.
-- **Limit what it can touch.** Give the log-reading agent read-only tools. If it never needs to restart a service, don't let it.
-- **Keep a human at the irreversible steps.** Let it investigate freely, but require a person's approval before it changes anything. [Tool Use and Function Calling](/ai-and-ml/tool-use-function-calling#what-if-the-model-asks-for-something-dangerous) covers how to build that approval so the model can't grant it to itself.
-- **Distrust what tools return.** Log lines and web pages are text that anyone may have written, and the model reads them as part of its input, so planted instructions in a result can steer the next step. Telling the model to be careful is unreliable, so distrust has to mean limiting what it can reach; [Prompt Injection](/ai-and-ml/prompt-injection) covers that attack.
-
-You also can't judge an agent from one good run, because its steps differ from run to run. You measure it across many tasks, which is the job of [evals](/ai-and-ml/what-are-evals).
-
-**Rule of thumb.** Reach for an agent when the next step depends on what the last one returns and a wrong turn is cheap to undo. If the steps are fixed, write code, and give an agent only the tools and approvals its task needs.
+- **Loops with no limit.** A confused agent can repeat the same call for hours, and every pass is another paid model call. Cap the number of steps and the time.
+- **Errors that say only "failed".** Return something the model can act on, such as "No order 4471. Ask the customer to check the number."
+- **Calls that run twice.** The model may retry after a timeout. Make refunds [idempotent](/systems-and-infrastructure/idempotency), so a repeat doesn't pay again.
+- **Judging by one good run.** An agent's steps differ each time, so measure it over many tasks with [evals](/ai-and-ml/what-are-evals).

@@ -10,16 +10,25 @@
  */
 export const REDIRECTS: Readonly<Record<string, string>> = {
   'ai-and-ml/context-is-a-budget': 'coding-agents/context-is-a-budget',
-  'ai-and-ml/documentation-vs-skill-vs-hook':
-    'coding-agents/documentation-vs-skill-vs-hook',
+  'ai-and-ml/documentation-vs-skill-vs-hook': 'coding-agents/context-is-a-budget',
   'ai-and-ml/keeping-ai-native-docs-from-going-stale':
     'coding-agents/keeping-ai-native-docs-from-going-stale',
+  'ai-and-ml/tool-use-function-calling': 'ai-and-ml/what-are-ai-agents',
   'ai-and-ml/triaging-ai-code-review': 'coding-agents/triaging-ai-code-review',
+  'coding-agents/documentation-vs-skill-vs-hook': 'coding-agents/context-is-a-budget',
   'computing-fundamentals/cpu-caches-and-virtual-memory':
     'computing-fundamentals/cpu-caches',
+  'computing-fundamentals/load-balancers-and-cdns':
+    'systems-and-infrastructure/forward-vs-reverse-proxy',
   'security/session-vs-token-auth': 'security/jwt',
   'systems-and-infrastructure/dead-letter-queue':
     'systems-and-infrastructure/message-queues',
+  'systems-and-infrastructure/optimistic-vs-pessimistic-locking':
+    'systems-and-infrastructure/race-conditions',
+  'systems-and-infrastructure/scaling-reads-vs-scaling-writes':
+    'systems-and-infrastructure/read-replicas',
+  'systems-and-infrastructure/workflow-engines':
+    'systems-and-infrastructure/saga-pattern',
 };
 
 /** The current path (`/section/slug`) for an old one, if it was redirected. */

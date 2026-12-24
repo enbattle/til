@@ -1,118 +1,44 @@
 ---
 title: RAG Evaluation
-summary: Score the search and the answer separately, or a bad reply won't tell you which half of the pipeline to fix.
+summary: When a chatbot that searches your docs gives a bad answer, score the search and the answer separately, so you know which one to fix.
 date: 2026-10-07
 ---
 
-Say you run the support chatbot for a project-management app. It works by
-[retrieval-augmented generation (RAG)](/ai-and-ml/what-is-rag): it searches
-your help docs for passages, called chunks, that match the question, and hands
-the best few to a language model to answer from. A customer asks: "Why does my
-export fail with error 4012, and how do I fix it?" The bot's reply is wrong.
-Was the search wrong, or the model?
+## The essentials
 
-You can't tell from the reply. The pipeline has two halves:
+Your support chatbot uses [RAG](/ai-and-ml/what-is-rag): it searches your help docs, then a model answers from the passages it found. A customer asks, "Why does my export fail with error 4012, and how do I fix it?" The reply is wrong. Was it the search or the model?
 
+The reply alone can't tell you, and the two need different fixes. So build a fixed set of real questions, and mark for each one which passages answer it. Then score the halves separately:
+
+- **The search:** did it find the marked passages?
+- **The answer:** is it complete, and does every claim come from the passages it was given?
+
+**Rule of thumb.** Score search and answers separately on the same fixed questions. When a reply is wrong, check whether the right passage was found before you change the model.
+
+## A simple example
+
+Two passages answer the question: one says what error 4012 means, and one explains how to fix permissions. The search returns its top 5, with the first of them in 3rd place and the second missing:
+
+```text
+found 1 of the 2 that matter       1/2 = 0.5
+1 of the 5 returned was relevant   1/5 = 0.2
 ```
-question -> retrieved chunks -> model's answer
-```
 
-and either can fail. So you measure each half on its own, with the same kind
-of fixed test set any [eval](/ai-and-ml/what-are-evals) uses: real questions,
-scored the same way before and after every change. This page scores the search,
-then the answer, then reads the two together to decide what to fix.
+The first score is **recall**, and the second is **precision**. For RAG, recall usually matters more. The model can often ignore a useless passage, but it can't use one it never got.
 
-## Scoring the search
+## A harder example
 
-To score retrieval, someone first marks, for each test question, which chunks
-actually answer it. For the 4012 question, say two chunks do: "Error 4012:
-export permission denied" and "Resolving permission problems when downloading
-a report". These labels are the slow part, and the part everything else rests
-on.
+The chatbot replies: "Error 4012 means your role can't export this project. It also appears when your free trial has ended." There are two problems, and they come from different halves.
 
-Now run the search. It ranks the chunks in the help docs and returns its best
-50 candidates, but the model's prompt only has room for a few, so you pass it
-the top 5. That cutoff is called **k**, and here k is 5. The error-code chunk
-comes back third, and the permissions article doesn't make the top 5.
+**The fix is missing.** The customer asked how to fix it, and the reply doesn't say. That passage was never found, so this is the search's fault. No change to the prompt can help.
 
-Two scores say how well the top k did:
+**The free trial is invented.** None of the five passages mentions trials. The claim isn't supported by its sources, which is a failure of **faithfulness**. That's the model's fault, and better search may not cure it. Tighten the prompt or try another model.
 
-- **Recall@k** is the share of the relevant chunks that made it into the top
-  k: one of two, so 0.5. Half the information the answer needs never reached
-  the model.
-- **Precision@k** is the share of the top k that is relevant: one of five, so
-  0.2. Four of the five chunks were noise.
+Now suppose the permissions passage was 12th in the search results. A [reranker](/ai-and-ml/hybrid-search-and-reranking), a slower model that re-sorts them, might lift it into the top 5. Recall goes from 0.5 to 1.0, and the reply may take a tenth of a second longer. With both numbers in front of you, you can decide if that's worth it.
 
-For RAG, recall usually matters more. The model can't use a chunk it was never
-given, while an irrelevant one mostly costs prompt space, though enough of them
-can distract it.
+## Watch out for
 
-Neither number cares about order: a relevant chunk at rank 1 and at rank 5
-count the same. But order decides which 5 of the 50 survive the cut, and it's
-what a **reranker**, a slower model that re-sorts the candidates, exists to
-improve.
-
-To score order, look at the position of the first relevant chunk. The
-**reciprocal rank** is 1 divided by that position: the error-code chunk is
-third, so 1/3. Averaged over all questions, it's the **mean reciprocal rank
-(MRR)**.
-
-You average every score over the whole test set, since one question tells you
-little. That covers the search. The answer is scored separately.
-
-## Scoring the answer
-
-Suppose the bot replies: "Error 4012 means your role isn't allowed to export
-this project [1]. It also appears when your free trial has ended [2]." Four
-checks apply to every reply:
-
-- **Faithfulness.** Is every claim supported by the retrieved chunks? None of
-  the five mentions trials, so the second sentence fails, however plausible it
-  sounds.
-- **Completeness.** Did it answer every part of the question? The customer
-  asked why and how to fix it. The reply explains why but never says how,
-  because the fix was in the permissions article, which the model never saw.
-- **Citations.** Does each cited chunk say what its sentence claims? [1] is
-  the error-code chunk and holds up. [2] points at a chunk that says nothing
-  about trials, so the invented sentence also carries a false citation.
-- **Saying "not covered".** Include questions your docs can't answer, such as
-  one about a file format you don't support. The right reply says the docs
-  don't cover it, rather than inventing an answer.
-
-Code can check some of this, such as whether every cited chunk was actually
-retrieved. The rest is usually graded by a second model given a rubric, which
-must be checked against a batch of human grades before you trust it. But a wrong reply often fails more than one check, so which fix comes first?
-
-## Reading the two halves together
-
-Now the scores point at a fix, one claim at a time. Something the answer
-needed but lacks, when its chunk wasn't retrieved, is retrieval's fault:
-improve the chunking or the search, perhaps with
-[hybrid search and reranking](/ai-and-ml/hybrid-search-and-reranking). A
-claim that none of the retrieved chunks supports is the model's fault, however
-good or bad the recall: change the prompt or the model. The 4012 reply has one
-of each. The missing fix needs better retrieval, since no prompt can make the
-model state a fix it was never shown. The invented trial claim needs a
-stricter prompt or model.
-
-Record each question's response time and cost beside its quality, and watch the slowest few percent of response times, not just the average.
-
-If the permissions article was 12th of the 50 candidates, a reranker might move it
-and the error-code chunk to positions 2 and 1. Two of two relevant chunks now
-make the top 5, so recall@5 is 1.0, up from 0.5. The first relevant chunk is at
-position 1, so the reciprocal rank is 1/1 = 1, up from 1/3. The reranker might
-add a tenth of a second. Whether that's worth it is a decision you can only
-make with both numbers.
-
-## Keeping the test set honest
-
-Run every change, whether a new chunk size, a cheaper model or a cache,
-against the same set before it ships. Once the 4012 question passes, keep it
-in the set so a later change can't quietly break it again. And relabel its
-chunks when the help pages behind them change, or the set will grade against
-docs that no longer exist. The general habits of a good test set are in
-[LLM evals](/ai-and-ml/what-are-evals).
-
-**Rule of thumb.** Score retrieval and answers separately on the same fixed
-set of real questions, and when a reply is wrong, check whether the right
-chunk was retrieved before you change the model.
+- **Only asking questions the docs answer.** Include some they don't cover. The right reply is "the docs don't say", and a chatbot that never says it is inventing.
+- **Trusting a model as the grader.** It's the practical way to check claims at scale, but compare it with a batch of human grades first (see [Evals](/ai-and-ml/what-are-evals)).
+- **Letting the marks go stale.** When help pages change, update which passages count as right, or you'll be scoring against pages that no longer exist.
+- **Reading one question's score.** It says little. Average over the whole set, then read the failures.

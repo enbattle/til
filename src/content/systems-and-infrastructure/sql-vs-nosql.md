@@ -1,50 +1,57 @@
 ---
 title: SQL vs. NoSQL
-summary: Pick a relational model when your data is connected and must change together, and a model shaped around one access pattern when you know the question you will ask and need to scale it.
+summary: SQL databases keep connected data correct and answer new questions easily, and NoSQL databases give up some of that to do one job at great scale.
 date: 2026-09-14
 ---
 
-Say you are building an online store. You have customers, and each customer places orders. Where does that data live, and in what shape? That one question splits databases into two broad camps.
+## The essentials
 
-A **relational (SQL) database** keeps data in **tables** with a fixed set of columns, one row per thing. Customers get a table and orders get a table. An order row holds a `customer_id` that points at a row in the customers table, and you read across the two with **SQL**, the query language, using a **join**, which stitches rows from different tables together at query time. **NoSQL** is the label for everything else: **document stores** (one self-contained record per thing, usually JSON), **key-value stores** (a lookup from a key to a blob), **wide-column stores** (rows with flexible sets of columns, spread across machines) and **graph databases** (built around links between things). They differ a lot from each other, so the useful question is what each trades for what.
+You're building an online store with customers, orders and products. Which kind of database should hold them?
 
-## One order, modeled twice
+A **relational** database, also called a SQL database, keeps each kind of thing in a table with fixed columns. An order points to its customer, and a query can combine tables in any way you like. Several changes can be made together, so that all of them happen or none do.
 
-In the relational version, Alex's name is stored once, in the customers table, and every order points at it:
+**NoSQL** is a name for the rest, and they differ a lot:
 
-```sql
-SELECT orders.id, orders.total, customers.name
-FROM orders JOIN customers ON customers.id = orders.customer_id;
+- **Document stores** keep each record whole, often as JSON.
+- **Key-value stores** look up one value by its key, very fast.
+- **Wide-column stores** spread huge tables over many machines, grouped by a key.
+
+Most of them are quickest when you know in advance exactly how you'll read the data.
+
+**Rule of thumb.** Start with a relational database. Add a NoSQL one for data that has outgrown a single server or doesn't fit fixed columns, once you know how it'll be read. Using both is normal.
+
+## A simple example
+
+The same order, stored both ways:
+
+```text
+relational                         document
+customers   c1, Alex               { "id": "o1", "total": 42,
+orders      o1, customer c1, 42      "customer": { "id": "c1",
+                                                   "name": "Alex" } }
 ```
 
-In a document store, you would more likely store the order as one record with the customer's details copied inside:
+The document needs one read and no combining. But Alex's name is copied into every order. When Alex changes it, the relational version updates one row, and the document version has to update them all, or show the old name.
 
-```json
-{
-  "orderId": "o1",
-  "total": 42.0,
-  "customer": { "id": "c1", "name": "Alex" }
-}
+For the store, relational wins. Checkout has to create the order and reduce the stock together, or not at all. And when someone asks "who bought a mug in March and a teapot since?", you can just write the query.
+
+## A harder example
+
+The store now runs its own deliveries, and 200,000 vans report their position every 4 seconds:
+
+```text
+200,000 ÷ 4 = 50,000 writes a second
 ```
 
-Reading an order is now one lookup with no join. The cost shows up when Alex changes their name. In the relational version you update one row. In the document version, that name is copied into every order Alex ever placed, so you update them all or accept that old orders show the old name. Sometimes accepting that is correct, since an old receipt should show what it said at the time. Sometimes it is a bug you now own.
+That's more than one ordinary relational server is likely to handle. You could split the table across servers yourself, but then combining tables and changing them together gets hard. Those are the things you chose it for.
 
-## Where the two models pull apart
+And this data needs neither. The reads are always the same: "where has van 812 been in the last hour?" Nothing else has to change along with it.
 
-**Schema** is the declared shape of the data. A relational database checks every write against it, so a malformed order is rejected on the spot. The price is that changing the shape later, say splitting `name` into first and last, means a migration that touches every existing row. Most document stores let each record differ, which is easy while the product is changing weekly, but now your application code has to check that an order looks right, and has to cope with old orders that look different from new ones.
+So the choice flips. A wide-column store such as Cassandra keeps each van's positions together, and spreads the vans over many machines. Add machines, and it takes more writes. Orders and customers stay where they are.
 
-**Transactions** are the next question. A **transaction** groups several changes so they all happen or none do. When Alex checks out, you want to create the order, reduce stock and charge the payment as one unit. Relational databases are built around this. Many NoSQL stores offer atomic changes only within a single record, or a limited form across records, and some now offer fuller transactions at a cost in speed. When a change has to span stores, you coordinate it yourself, for example with a [saga](/systems-and-infrastructure/saga-pattern).
+## Watch out for
 
-**Scale** is the third. Your store grows, and one machine can no longer take all the writes. A relational database usually sends writes through one primary machine, which keeps a single source of truth but is hard to spread out. You can add [read replicas](/systems-and-infrastructure/read-replicas) for reads, and you can split the data across machines by hand ([sharding](/systems-and-infrastructure/partitioning-vs-sharding)), but joins and transactions across shards get awkward. Some NoSQL stores were designed around spreading data from the start, and that is [CAP theorem](/systems-and-infrastructure/cap-theorem) turning into a product decision. Each piece of data is kept as several **replicas**, copies on different machines. Cassandra lets any node coordinate a write, and settles for eventual consistency by default, meaning replicas can briefly disagree. DynamoDB gives each slice of the data one leader copy that takes its writes, and its default reads are eventually consistent unless you ask for a strongly consistent one. MongoDB sends writes through one primary per shard and reads from that primary by default. So the NoSQL label does not tell you which consistency tradeoff you get; check the product.
-
-## Do the joins really go away?
-
-No, they move. If your reports ask new questions every week ("which customers who bought X in March also bought Y?"), the relational model lets you ask them without redesigning anything, because joins and [indexes](/systems-and-infrastructure/database-indexing) are available for any column. A document store shaped for "show me this order" has an awkward answer to that report at best, and you end up copying data into a second store built for it, or scanning everything.
-
-The reverse also holds. If your hottest query is "show Alex's ten latest orders," and you know it in advance, you can shape the records to answer that query in one read, and spread them across many machines by customer. You gave up flexibility to get predictable speed and scale.
-
-**Rule of thumb.** Start relational when your data is connected and must change together, because it is the most flexible default and a single well-run database goes a long way. Reach for a NoSQL store when you know the access pattern ahead of time and either your write volume has outgrown one machine or your records won't sit still in fixed columns, and expect to use both in one system.
-
-## Where you'll meet this
-
-Payments and checkout lean relational: balances and orders must change together, and a half-finished change is worse than a failed one. A news feed or timeline tends to be read through one known query (a given reader's latest posts), which a store with data shaped and spread around that query can serve at high volume. A notification pipeline often logs a large stream of loosely structured events, where write volume matters more than joining them later, so a store built for fast appends suits it. Real systems commonly mix these, one store per job.
+- **Choosing NoSQL "for scale" too early.** One well-run relational server goes a long way. Work out your real writes per second first.
+- **Questions you didn't plan for.** A store laid out by van can't easily tell you which vans were near the airport at noon. You'd need a second copy, arranged for that question.
+- **"No schema" means no work.** The shape of the data still matters. Your code now has to check it, and cope with records in last year's shape.
+- **Assuming reads are up to date.** Many of these stores can return a slightly old value unless you ask otherwise. Check your product's default (see [CAP Theorem](/systems-and-infrastructure/cap-theorem)).

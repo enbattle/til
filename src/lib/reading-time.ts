@@ -11,8 +11,7 @@ export const WORD_BUDGET = 10 * WORDS_PER_MINUTE;
 
 /** The catalog topics' word budget (the Writing Standard's "Catalog topics"
  * section, which gives the shorter length to aim for;
- * docs/specs/compact-catalog-format.md). The topic-structure test imports it,
- * and holds a topic not yet rewritten to its own, older limit. */
+ * docs/specs/compact-catalog-format.md). The topic-structure test imports it. */
 export const CATALOG_WORD_BUDGET = 600;
 
 /** Whole minutes to read `words` words, never less than one. */

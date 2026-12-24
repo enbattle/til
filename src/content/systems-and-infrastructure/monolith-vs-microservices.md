@@ -1,45 +1,50 @@
 ---
 title: Monolith vs. Microservices
-summary: One deployable program or many small ones, which trades simpler operations for team independence and per-feature scaling, and puts a network between every part.
+summary: One program is simpler to build and run, and splitting it into services lets teams and features go their own way, at the price of a network between them.
 date: 2026-09-14
 ---
 
-Say you are building an online shop. It has a product catalog, a cart, a checkout that takes payment, and an email sender that confirms orders. You have to decide how many programs that is.
+## The essentials
 
-A **monolith** is one program: one codebase, one build, one deploy. The catalog, cart, checkout and emails are all modules inside it, and they talk by calling each other's functions. **Microservices** split the same shop into several programs, called services, each owning a narrow piece (catalog, checkout, email) and each deployable by itself. They talk to each other over the network.
+You're building an online shop with a catalog, a cart, a checkout and order emails. Is that one program, or four?
 
-## What does the monolith give you?
+As one program, it's a **monolith**. The parts call each other's functions, share a database and are released together. Split up, they're **microservices**: small programs that each own their data, are released separately and talk over a network.
 
-Start with checkout. In the monolith it saves the order, subtracts the stock and records the payment inside one database transaction, a group of changes that either all land or none do. If the payment step fails, the order and the stock change roll back together, and you wrote no compensating code to arrange that.
+One program is easier to write, test and fix. Its trouble comes with growth. Everyone's changes go out together, so one team's mistake can hold up the rest, and if only the catalog is busy, you still have to run more copies of the whole thing.
 
-Debugging is also simpler. A request runs in one process, so a stack trace shows the whole path, and a debugger can step through it. And because modules call each other as functions, the failure modes of a network (a call that is slow, lost or repeated) don't exist between them.
+Services solve that. In return, every call between them can be slow, fail or happen twice.
 
-The bill arrives later. The shop scales as a single unit: if only catalog search is overloaded, you still run extra copies of everything. And as the team grows, people's changes collide more often, and one person's broken change can hold up everyone's deploy.
+**Rule of thumb.** Start with one program, divided inside into clear parts. Split a part out when you can name the problem it solves, and that problem costs more than the network will.
 
-## What do microservices buy you, and what do they cost?
+## A simple example
 
-They answer exactly those two complaints. The checkout team deploys on its own schedule without waiting for anyone. And if only catalog search is under load, you add copies of the catalog service and nothing else.
+In a monolith, checkout can do everything in one database transaction:
 
-The cost is that everything the monolith gave you for free now has to be built. Take the same checkout, now spread over an order service, a stock service and a payment service, each with its own database.
+```text
+save the order
+reduce the stock       if any step fails, all of them are undone
+record the payment
+```
 
-- **No shared transaction.** The order can be saved while the payment fails, and nothing rolls it back for you. Keeping the three consistent takes a pattern built for it, such as the [saga pattern](/systems-and-infrastructure/saga-pattern), and publishing an event reliably alongside a database write typically uses the [outbox pattern](/systems-and-infrastructure/outbox-pattern).
-- **Calls can fail.** The order service calling the payment service may hit a timeout, an error or a slow reply. You need [retries with backoff](/systems-and-infrastructure/exponential-backoff), a [circuit breaker](/systems-and-infrastructure/circuit-breaker) to stop hammering a service that is down, and [rate limiting](/systems-and-infrastructure/rate-limiting).
-- **Messages can repeat.** When services communicate through a [message queue](/systems-and-infrastructure/message-queues), a message may be delivered more than once, so each handler should be [idempotent](/systems-and-infrastructure/idempotency): running it twice must not charge the customer twice.
-- **A bug spans services.** "Checkout is slow" now means finding which of several services is slow, which takes [observability](/systems-and-infrastructure/observability): logs, metrics and traces that follow one request across all of them.
-- **Splitting data splits your guarantees.** Once the stock count and the order live in different databases, and the network between them can fail, the tradeoff in the [CAP theorem](/systems-and-infrastructure/cap-theorem) applies between them, where inside one database you rarely had to think about it.
+A team of five can build, release and debug this easily. Now suppose orders, stock and payments were three services, each with its own database. If the payment fails, nothing undoes the order for you. You have to write that yourself, and find out which service failed.
 
-## Isn't there something in between?
+Five people would pay those costs and gain almost nothing.
 
-Yes: a **modular monolith**. It is still one deployable program, but inside it the catalog, cart, checkout and email modules have strict boundaries. Each module exposes a small set of functions, and the others may not reach into its tables or internals. You keep one deploy and one transaction, and if a module later needs to become a service, the seam is already there.
+## A harder example
 
-## When do you split?
+Three years later the shop has 60 engineers in eight teams. A release goes out once a week, because everyone's changes have to be tested together. And during sales, catalog searches need ten times the servers, while checkout doesn't.
 
-The advice has shifted. In the 2010s microservices were often treated as the grown-up default; since then, practitioners who lived with the operational cost have mostly recommended starting with a monolith, and some teams that split early have merged services back together. The costs above are easy to underestimate until you are the one on call for them.
+Now the choice flips, but only for one part. The catalog is a good one to split out:
 
-The reasons to split are specific. A team is large enough that deploys block each other. One part of the system needs to scale very differently from the rest. Or one part has to be isolated, because its failures or load shouldn't reach the rest. "It's what big companies do" is not on that list. A team of five splitting the shop into eight services pays for all of the costs above and collects almost none of the benefit.
+- It has a clear problem of its own, since it needs different scaling.
+- It only shows products. The stock count stays with checkout, so the transaction still covers it.
+- If it's down, orders already in progress can still finish.
 
-**Rule of thumb.** Start with one deployable program, kept modular, and split out a service only when a specific problem (blocked deploys, uneven scaling, a part that must be isolated) costs you more than the network between the pieces will.
+Its team can release every day, and only the catalog gets ten times the servers. Checkout stays in the monolith, where its transaction still works. If it's ever split too, it'll need something like a [saga](/systems-and-infrastructure/saga-pattern) to undo half-finished orders.
 
-## Where you'll meet this
+## Watch out for
 
-A payments and checkout flow is where the split hurts first, because that is where one transaction used to cover several steps. A notification or email pipeline is a common first piece to carve out: it usually already runs off a queue, its load comes in bursts, and a slow or failing email provider shouldn't be able to stall the rest of the application. A URL shortener gains little from splitting early, since its read and write paths are small enough for one service to cover both.
+- **Services that can't be released alone.** If changing one means changing three others on the same day, you have the costs of both designs. The dividing lines are in the wrong place.
+- **Sharing one database between services.** Then nobody can change a table safely. Each service should own its data, and others should ask it.
+- **Splitting before you can see inside.** "Checkout is slow" now has several suspects. Set up [observability](/systems-and-infrastructure/observability) that follows one request across services first.
+- **Treating a network call like a function call.** It needs a timeout, careful [retries](/systems-and-infrastructure/exponential-backoff) and a plan for when the other side is down.

@@ -1,55 +1,44 @@
 ---
 title: Stack, Heap and Garbage Collection
-summary: Where a program keeps its data while it runs, and the four ways languages decide when to free it.
+summary: Short-lived local data cleans itself up, everything else needs someone to decide when it's finished, and languages differ in who does that.
 date: 2026-10-07
 ---
 
-Picture a web server handling thousands of requests a minute. Each request builds an order object (items, customer, total), and when the request ends the order is no longer needed. Two questions follow: where does it live while in use, and who decides it's finished?
+## The essentials
 
-This page starts with the two areas of memory a program uses, then four ways of deciding when memory is free: by hand, by counting references, by tracing what is reachable, and by ownership rules.
+Your web server builds an order object for each request. Where does it live in memory, and who decides that it's no longer needed?
 
-## The stack and the heap
+Each function call gets a small block for its local variables. The block disappears when the function returns. These blocks pile up as functions call each other, so this area is called the **stack**. Using it costs almost nothing.
 
-Start with one function call. While it runs, it needs room for its local variables and a note of where to resume in its caller. The program sets aside a small block of memory for that. A call to another function gets its own block on top; when it returns, its block is thrown away. The blocks pile up and come off in last-in, first-out order, so this area is called the **call stack**, and each block is a **frame**.
+But an order can be any size and may be needed after the function returns. Data like that goes in a second area, the **heap**, where it stays until something frees it. Many languages do that for you, by regularly finding the data your program can no longer reach. That's a **garbage collector**.
 
-Cleanup is nearly free. Memory is a long row of numbered bytes, and a number that says where something sits is an **address**. The program keeps one such number marking the top of the stack. Returning from a function just changes that number to point below the frame, and the space is free for the next call. A variable holding an address is called a **pointer**, so freeing a frame is moving one pointer.
+**Rule of thumb.** Heap memory has to be freed by your effort or by the computer's time. Use a garbage-collected language unless short pauses or extra memory are a real problem.
 
-The cost is that a frame dies when its function returns and its size is usually fixed in advance. The order can't live there: its item list has no fixed size, and it may outlast the handler. The stack is also small, often a few megabytes, so a function that calls itself too deeply fills it. That's a **stack overflow**.
+## A simple example
 
-The **heap** is the other area. You ask for a block of any size at any time, and it stays until something frees it. That is where the order object goes. The price is that finding a free block takes more work than moving a pointer, and someone must decide when it is free.
+```text
+function handleRequest():
+    count = 3               stack: gone when the function returns
+    order = new Order()     the order itself is on the heap
+    save(order)
+                            on return, nothing points to the order any more
+```
 
-## Manual memory management
+In Java, Go or JavaScript, the collector later starts from the variables still in use and follows every reference. It can't reach this order, so it reclaims the memory.
 
-In C, you ask for heap memory with `malloc` and give it back with `free`. The order is yours until you free it.
+In C, you have to call `free(order)` yourself. Forget, and memory use grows until the server dies, which is a **memory leak**. Free it while something else still uses it, and the program reads garbage or crashes.
 
-This has no extra machinery and gives exact control, but every mistake is yours:
+## A harder example
 
-- Forget to free the order after each request and you have a **leak**: memory use climbs until the server dies.
-- Free it while another part of the code still holds its address and you get **use-after-free**: reads and writes to memory that may now belong to something else.
-- Free it twice and you get a **double free**, which corrupts `malloc`'s records of free blocks.
+The server speeds up by keeping recent orders in a map, and never removes any. After a week it runs out of memory, garbage collector and all. The map still points to every order, so as far as the collector knows, they're all in use. It frees what can't be reached, not what you've finished with. The fix is to limit the map's size.
 
-Every one of those mistakes comes from a human deciding when. What if the program kept count instead?
+Then a trading team wants the same server to answer in under a millisecond. Most collectors sometimes pause the program while they work, and those pauses show up as slow requests.
 
-## Reference counting
+Now another approach may be worth its cost. In Rust, every value has one owner, and is freed when the owner goes away. The compiler checks this, so there's no collector and no pause. The price is that you have to structure your code to satisfy the compiler.
 
-Give every object a counter of how many references (pointers to it, held in variables or fields) exist. When a reference is added the count goes up; when one disappears it goes down; at zero, nobody can reach the object, so it's freed on the spot. Swift and CPython (the standard Python) do this.
+## Watch out for
 
-Your order is freed when the last holder lets go. The cost is bookkeeping on every assignment, and one hole: a **cycle**. If an order points to its customer and the customer points back to the order, both counts stay at one after everything else lets go, and neither is ever freed. Swift leaves this to you, with `weak` references that don't add to the count; CPython adds a second pass that searches for unreachable cycles.
-
-Cycles are the hole. Could the runtime (code the language runs alongside your program) look at what's reachable instead of counting?
-
-## Tracing garbage collection
-
-A **tracing garbage collector** doesn't count anything. Periodically it starts from the **roots** (the variables on the stack, plus globals), follows every reference to find everything reachable, and treats the rest as garbage. Java, Go and JavaScript's engines work this way. Cycles are no problem: an order and customer pointing only at each other are unreachable, so both go.
-
-What does that cost? The collector needs CPU time, and some collectors **pause** your program while they work, which shows up as a latency spike on whatever request is in flight. Many collectors, Java's included, lean on one observation: most objects die young, and your order lives for a single request. A **generational** collector checks recent objects often and long-lived ones rarely, so the common case is a quick sweep of a small area. Others, Go's included, do most of their work alongside your program, so pauses stay short.
-
-## Ownership
-
-One more alternative moves the decision to compile time. By default Rust gives every heap value exactly one **owner**, and frees the value when the owner goes out of scope. The compiler rejects code that could use a value after its owner is gone, or give it two owners. Your order is freed when the handler finishes, and use-after-free and double free can't compile. The price is a learning curve: you must structure code to satisfy the compiler. For shared ownership, Rust offers opt-in reference counting (`Rc`/`Arc`).
-
-## Choosing
-
-Suppose you're picking a language for that server. If a latency spike of a few milliseconds is unacceptable, as in a game loop or a trading system, lean toward manual management or ownership and accept the effort. If developer speed matters most and occasional pauses are fine, a tracing collector is the usual choice. Reference counting sits between: steady small costs, no big pauses. Collectors are part of the runtime; see [compilers, interpreters and JIT](/computing-fundamentals/compilers-interpreters-and-jit).
-
-**Rule of thumb.** Data of a fixed size that dies with its function can live on the stack; anything else goes on the heap, which is where most garbage-collected languages put objects anyway. On the heap you pay for safety with either your own effort or the runtime's time, so spend the one you can afford.
+- **Lists, maps and listeners that only grow.** These are the usual leaks in garbage-collected languages. Give caches a limit, and remove listeners when you're done.
+- **Endless recursion.** The stack is small, often a few megabytes. A function that calls itself too deeply fills it, which is a **stack overflow**.
+- **Creating huge numbers of short-lived objects.** Collectors handle them well, but it isn't free. If pauses matter, measure how much you allocate in busy loops.
+- **Objects that refer to each other.** Python and Swift keep a count of the references to each object, and free it when the count reaches zero. Two objects that point at each other never get there. Python has an extra pass that finds them. In Swift, you mark one reference as weak, so that it isn't counted.

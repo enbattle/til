@@ -1,112 +1,57 @@
 ---
 title: Caching
-summary: A cache trades a little memory for a lot of speed, and how much depends on where it sits, how often lookups find what they want, and what it throws out when full.
+summary: A cache keeps copies of slow-to-get data somewhere fast, and its value depends almost entirely on how often a lookup finds what it wants.
 date: 2026-09-21
 ---
 
-Picture an online bookshop with two million titles. Every product page needs
-a database query that takes about 50 ms, and on a busy afternoon the same few
-thousand bestsellers are requested over and over. A **cache** is a small,
-fast store holding copies of data that is slower to get from its original
-source. The first time a page is requested, you fetch it the slow way and
-keep a copy; later requests for the same page are answered from the copy.
+## The essentials
 
-Three questions decide how well it works: where it sits, how much traffic it
-answers, and what it drops when full.
-Keeping the copies correct once a book's price changes is a separate problem,
-covered in [Cache Invalidation](/systems-and-infrastructure/cache-invalidation).
+An online bookshop's product page needs a 50 ms database query, and the same bestsellers, 50,000 of its 2 million titles, are requested all day. Running that query again for an answer you already had is wasted work. So the first time, keep a copy somewhere fast, and answer later requests from the copy. That fast store of copies is a **cache**.
 
-## Where a cache sits
+A lookup that finds a copy is a **hit**; one that doesn't is a **miss** and pays for the slow query too.
 
-A request from a shopper's phone to the database passes through several
-places where a copy can be kept. The closer to the shopper, the faster the
-answer and the less work for every layer behind it.
+How much the cache helps depends on the share of lookups that hit, its **hit rate**.
 
-- The **browser** keeps its own copy of cover images and scripts, as
-  instructed by the `Cache-Control` header the server sends. Reusing a copy
-  needs no network request at all, but it belongs to one user on one device,
-  and the server has no dependable way to reach in and delete it.
-- A **[CDN](/computing-fundamentals/load-balancers-and-cdns)** (content delivery network) is a set of servers around the world
-  that keep copies of responses, so a reader in Sydney gets the cover image
-  from a nearby machine instead of one in Virginia. It suits responses that
-  are identical for everyone.
-- An **application cache** is a fast in-memory store the shop's code checks
-  before querying the database. It can live inside each application process,
-  which is quickest but leaves every server with its own copy that may differ
-  from its neighbors', or in a shared service like Redis or Memcached that all
-  servers consult.
-- The **database** caches too, keeping recently read pages of data in memory
-  with no effort from the application.
+A cache can sit in several places. The closer it is to the user, the more work it saves, but the harder it is to correct:
 
-From here on, the bookshop caches each product row in a shared Redis.
+- **In the browser.** No network request at all, but you can't reliably delete a copy from it.
+- **On servers in many cities, near the user** (a **CDN**, or content delivery network). Good for responses that are the same for everyone, such as images.
+- **Beside your application**, in a shared store such as Redis. Good for data many requests reuse.
 
-## How much does it help?
+**Rule of thumb.** Cache what is read often and changes rarely, as close to the user as the data allows, and judge the cache by its hit rate.
 
-A lookup that finds the data is a **hit**; one that doesn't is a **miss**,
-and it pays for the cache check plus the slow fetch. The **hit rate** is hits
-divided by total lookups. Say a Redis lookup takes about 1 ms and the database
-takes 50 ms, so a miss costs 51 ms. The average request then takes
-1 ms + (1 − hit rate) × 50 ms:
+## A simple example
 
-| Hit rate | Average request | Share of reads reaching the database |
-| -------- | --------------- | ------------------------------------ |
-| 50%      | 26 ms           | 1 in 2                               |
-| 90%      | 6 ms            | 1 in 10                              |
-| 99%      | 1.5 ms          | 1 in 100                             |
+The bookshop puts product rows in Redis, where a lookup takes 1 ms. At 1,000 page views a second:
 
-The last nine points cut the average fourfold, from 6 ms to 1.5 ms, and the
-database's load tenfold. That is often why a cache is added: the
-database can serve far more shoppers when it sees a hundredth of their reads.
+```text
+average time = 1 ms + (miss rate × 50 ms)
 
-A cache also starts empty, and an empty cache misses on everything, so a
-restart can send a wall of traffic to the database at once (see [Thundering
-Herd Problem](/systems-and-infrastructure/thundering-herd-problem)).
+hit rate   average time   database queries
+90%        6 ms           100 a second
+99%        1.5 ms         10 a second
+```
 
-## What does it throw out?
+Going from 90% to 99% looks like a small gain, but it cuts the database's work tenfold. Misses are what cost you, so count those.
 
-Memory is finite, so a full cache must decide what to discard. That decision
-is its **eviction policy**.
+## A harder example
 
-**LRU** (least recently used) drops whichever entry has gone longest without
-being read, on the bet that a book viewed a minute ago is likelier to be
-viewed again than one last touched last week. Its known weakness is the
-one-time scan. Suppose a nightly report reads every one of the two million
-rows once: each row enters the cache as the most recently used, and the
-bestsellers get pushed out in favor of books nobody will ask for again.
-**LFU** (least frequently used) counts reads instead of recency, so it
-resists that scan, at the cost of being slow to forget an entry that used to
-be popular. Redis, for one, lets you choose between them.
+Those 50,000 bestsellers are the data shoppers keep asking for, the **working set**. A cache with room for 60,000 rows holds it comfortably at a 99% hit rate.
 
-A **TTL** (time to live) is a different mechanism: each entry expires after a
-fixed time whether or not memory is short. It is mainly a correctness tool,
-capping how stale a copy can get.
+When a cache is full, its **eviction policy** picks what to drop. A common one drops whatever has gone unread the longest, called **LRU** (least recently used).
 
-## How big should it be?
+Then someone adds a nightly report that reads all 2 million rows through the cache. Each row it touches is now the most recently used, so the bestsellers are pushed out by books nobody will ask for again. Say the hit rate falls to 40%:
 
-The cache doesn't need to hold all two million books. Popularity is usually
-lopsided, with a small share of items drawing most of the requests, so a
-cache holding the hot **working set** (the data being asked for over a
-period) can reach a high hit rate at a fraction of the data's total size.
-Say the bookshop's working set is 50,000 titles.
+```text
+average time      1 ms + (0.60 × 50 ms) = 31 ms
+database queries  1,000 × 0.60 = 600 a second, up from 10
+```
 
-To size the cache, measure. If a 20,000-entry cache shows a low hit rate and
-entries evicted soon after they're added, it is smaller than the working set,
-and more room will help. If the hit rate is low but little is evicted, memory
-isn't the constraint. Either almost
-nothing is requested twice, entries expire early because the TTL is short, or
-the cache is still warming up after a restart.
+A bigger cache softens this, but you'd be paying for memory to hold rows nobody rereads. Better to have the report read the database directly. Or keep rows by how often they're read, a policy called **LFU** (least frequently used), so a one-time scan can't push out the bestsellers as easily. Redis supports both.
 
-**Rule of thumb.** Put the cache as close to the reader as the data allows,
-size it to the working set rather than to the whole dataset, and judge it by
-the hit rate and the load it takes off the database, not by how fast a single
-lookup is.
+## Watch out for
 
-## Where you'll meet this
-
-A URL shortener's links almost never change after creation, so its cache can
-hold them for a long TTL: popular links are served from cache, and the
-database sees mostly the long tail of rarely followed ones. A news feed is
-harder: a timeline assembled per reader differs for everyone, so a CDN can't
-share it and the application cache holds the largest working set. In chat, the recent messages of active conversations form a small,
-constantly shifting working set, and a bulk export of old history is the kind
-of scan that can flush the useful entries out of an LRU cache.
+- **Stale copies.** The cache doesn't know when a price changes. An expiry time on each copy (its TTL, or time to live) limits how long it can be wrong, and [Cache Invalidation](/systems-and-infrastructure/cache-invalidation) covers the rest.
+- **Empty caches.** After a restart every lookup misses, and the database takes the full load at once (see [Thundering Herd Problem](/systems-and-infrastructure/thundering-herd-problem)).
+- **Personal data in a shared cache.** If a CDN stores one customer's basket page, the next customer may see it. Mark such responses `Cache-Control: private`, or `no-store` if nothing should keep them.
+- **Adding memory without measuring.** More room helps only if useful rows are being evicted. If little is evicted and the hit rate is still low, the data isn't reused enough or expires too soon.

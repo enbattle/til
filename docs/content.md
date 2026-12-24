@@ -12,7 +12,6 @@ src/content/
   redirects.ts          # old section/slug -> new, for moved or merged topics
   redirects.test.ts     # every redirect's shape, target and lack of chains
   topic-structure.test.ts  # the catalog standard (budget, title, four sections)
-                           # and PENDING, the topics not yet rewritten to it
   <section-slug>/
     <topic-slug>.md
 ```
@@ -107,15 +106,6 @@ It runs the same checks on the content-review eval's drafts in
 pattern, the first-section test, the examples and the voice are checked in
 review.
 
-**Topics not yet rewritten.** `PENDING` in that test lists the topics still in
-the older format. They are held only to the title checks above, exactly one
-rule-of-thumb paragraph (anywhere) and 1,000 words. A listed topic counts as
-rewritten, and gets the full checks, when any heading matches one of the four in
-any case or level. Rewriting a topic removes its line: the test fails on an entry
-that passes the full checks or names no topic. Never add a new topic to the list.
-The test can't spot a new topic there, or a listed rewrite whose headings are all
-different, so review checks both.
-
 ## Moving, merging or renaming a topic
 
 A catalog URL keeps working after its topic moves, so a bookmark or an
@@ -125,9 +115,7 @@ external link never breaks.
    slug), so history follows it. For a merge, fold the old topic's content into
    the surviving one, which keeps its file and slug (its title may change), and
    delete the old file in the same change. If part of it belongs in another
-   topic, put that part there. The old path's `PENDING` line, if it has one,
-   goes too (a topic moved without a rewrite keeps its line, under the new
-   path).
+   topic, put that part there.
 2. Repoint every link to the old path across `src/content` and
    `src/system-design` (`git grep -n "/<section>/<old-slug>"`), each to the
    page that now covers what it links for. Where that is the linking page

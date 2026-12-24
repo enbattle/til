@@ -1,63 +1,51 @@
 ---
 title: Command Query Responsibility Segregation (CQRS)
-summary: Keep one model for accepting changes and a separate, query-shaped model for answering reads, and accept that the two are briefly out of step.
+summary: Keep one set of data for making changes and another, shaped for each page, for reading, and accept that the second is briefly behind the first.
 date: 2026-09-21
 ---
 
-Picture an online shop. Customers place orders, and they open a "My orders" page to see them. Both jobs run against the same database tables, written by the same code. That works until the two jobs start wanting different things from the data.
+## The essentials
 
-**CQRS**, short for Command Query Responsibility Segregation, splits the one model in two. A **command** is a request to change something ("place this order"). A **query** is a request to look something up ("show me my orders"). Commands go to a **write model**, whose job is to validate changes and store them correctly. Queries go to a **read model**, built only to answer questions quickly.
+Your online shop stores each fact once: customers in one table, products in another, orders in a third. That suits changes, because there's only one place to update. But the "My orders" page needs all of it together, and orders are viewed far more often than they're placed. Every view has to gather the pieces again.
 
-## Why would you want two models?
+You can keep a second copy, already arranged the way the page shows it. Changes go to the original tables, the **write model**. Pages read from the copy, the **read model**.
 
-Because the shape that makes writes safe is rarely the shape that makes reads cheap. A write model usually keeps data **normalized**: each fact is stored once, so there is one place to update and no copies to contradict each other. The customer's name lives in a customers table, the product name in a products table, and an order refers to both by ID.
+Splitting the two this way is **CQRS**, short for command query responsibility segregation. A command is a change, and a query is a read. The copy is updated a moment after the original, so readers can briefly see old data.
 
-Now look at the "My orders" page. Each row wants the order date, the item names, the total and the shipping status, all gathered together. Building that from normalized tables means joining several of them on every page view, and orders get viewed far more often than they get placed. The read side wants the opposite design: **denormalized**, with those facts copied into one ready-made row per order.
+**Rule of thumb.** Try an [index](/systems-and-infrastructure/database-indexing) or a [read replica](/systems-and-infrastructure/read-replicas) first. Split reads from writes only when they need very different shapes, and when slightly old data is acceptable.
 
-With a single model you compromise, and one side loses. With CQRS, each side gets the design it wants, even different storage. The write side might be a relational database, and the read side a denormalized table, a key-value store or a search index.
+## A simple example
 
-## How does the read model get its data?
-
-Someone has to copy changes from the write side to the read side. The usual mechanism is events. When a command succeeds, the write side records that something happened (`OrderPlaced`). A **projection**, a small piece of code that listens for those events, updates the read model to match:
-
-```python
-def on_order_placed(event):
-    current = read_db.get("order_summaries", event.order_id)
-    if current and current["version"] >= event.version:
-        return  # already applied this event or a newer one
-    read_db.upsert("order_summaries", {
-        "order_id": event.order_id,
-        "customer_id": event.customer_id,
-        "total": event.total,
-        "status": "placed",
-        "version": event.version,
-    })
+```text
+write model                          read model, one row per order
+orders      o1, customer 42          o1 | customer 42 | 2 mugs, 1 teapot |
+order_items o1, mug × 2                 $48 | placed
+            o1, teapot × 1
+products    mug $12, teapot $24
 ```
 
-Three things can go wrong here. First, an event can be lost between the write and the publish, which is the dual-write trap the [outbox pattern](/systems-and-infrastructure/outbox-pattern) exists to solve. Second, delivery from a [message queue](/systems-and-infrastructure/message-queues) is commonly at-least-once, so the projection may see the same event twice and must be [idempotent](/systems-and-infrastructure/idempotency): handling it twice leaves the same result as handling it once.
+The page now reads one row for each order, and joins nothing. The total is 2 × $12 + $24 = $48, worked out once when the order was placed.
 
-Third, an older event can arrive after a newer one. An upsert (insert the row, or update it if it exists) alone would let a late redelivery of `OrderPlaced`, arriving after `OrderShipped`, set the status back to "placed". That is what the version check at the top of the projection is for: each event carries a version number per order, and the projection skips any event no newer than the one it already holds. (In production the check and the write should be one conditional statement, or two projections can race between them.)
+When an order is saved, the shop also sends out an **event**, a message saying "order o1 was placed". A small program listens for events and updates the read model. The read model can even be a different kind of database, such as a search engine.
 
-## What does it cost you?
+## A harder example
 
-Copying takes time, so the read model lags the write model. Usually that is milliseconds to seconds, and it can be longer when the projection falls behind. This is **eventual consistency**: readers see the latest state eventually, not instantly. It is the same kind of lag as on [read replicas](/systems-and-infrastructure/read-replicas): a choice to copy asynchronously, present even when the network is healthy.
+A customer places an order and is sent to "My orders". It isn't there, because the event hasn't been handled yet. They think it failed, and order again.
 
-In the shop, a customer places an order, gets redirected to "My orders", and the new order isn't there yet. They place it again. Two common patches avoid that. The command's response can return the new state directly, so the page shows it without asking the read side. Or the page can read from the write side for a short while after that customer's write. Either way, the lag stays; you are only hiding it.
+You can't remove the delay, but you can hide it. After an order, show the details that the write side just returned, or read that one page from the original tables for a short while.
 
-You also now run a second data store and a projection to maintain.
+Then an order that has shipped goes back to showing "placed". Events can arrive twice or in the wrong order, and an old "placed" event came in after "shipped". So put the order's full details in every event, and number them:
 
-## Is this the same as event sourcing?
+```text
+read model has     o1, version 2, shipped
+event arrives      o1, version 1, placed     older than 2, so ignore it
+```
 
-No, though they are often mentioned together. **Event sourcing** stores the log of events itself as the truth, and recomputes current state from it. The two combine well, since the log can feed the projections and a read model can be rebuilt by replaying it. Neither requires the other: a CQRS system can keep an ordinary database as its write side.
+Skipping version 1 is safe because version 2 already held everything the page shows. Repeated events become harmless too.
 
-## When is it worth it?
+## Watch out for
 
-Be skeptical before adopting it. For a typical create-read-update-delete application, a single model works fine. If reads are slow, try cheaper things first. A [database index](/systems-and-infrastructure/database-indexing) may fix the slow query. [Read replicas](/systems-and-infrastructure/read-replicas) keep the same schema but spread the read load, and [scaling reads vs. scaling writes](/systems-and-infrastructure/scaling-reads-vs-scaling-writes) shows how to tell which side is the bottleneck.
-
-CQRS earns its cost when the read shape and the write shape have diverged, as with our order history page, or when read traffic so dwarfs writes that the read side should be stored and scaled on its own.
-
-**Rule of thumb.** Split reads from writes only when their shapes or their load have diverged enough that one model hurts both, and only if you can live with readers seeing slightly old data.
-
-## Where you'll meet this
-
-A news feed is a common fit. Each reader's timeline is a precomputed read model, so opening the app is one lookup instead of a merge across everyone they follow. Chat has a milder version: the inbox screen (last message, unread count per conversation) is a read model kept up to date apart from the message history.
+- **Using it everywhere.** For an app that mostly saves and shows the same records, it means two copies of the data and a program to keep them in step, for nothing. Use it for the one page that needs it.
+- **Losing an event.** If the order is saved and the program stops before sending the event, the copy stays wrong until that order changes again, which may be never. The [outbox pattern](/systems-and-infrastructure/outbox-pattern) prevents that.
+- **No way to rebuild.** A bug in the listening program will fill the read model with wrong rows. Make sure you can recreate it from the original tables.
+- **Thinking you must keep every event.** Storing the events themselves as the main record is a separate idea, called event sourcing. You can use either without the other.

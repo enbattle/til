@@ -1,37 +1,54 @@
 ---
 title: Latency vs. Throughput
-summary: Latency is how long one request takes and throughput is how many a system finishes per second, and tuning one often costs you the other.
+summary: Latency is how long one request takes, and throughput is how many get done each second, and improving one often makes the other worse.
 date: 2026-09-14
 ---
 
-Imagine a service that records user events, such as clicks and page views, by writing a row to a database for each one. Two numbers describe how well it performs, and they sound like the same thing. **Latency** is how long a single request takes from start to finish ("this event was saved 120 milliseconds after it arrived"). **Throughput** is how much work the system finishes per unit of time ("it can save up to 5,000 events per second"). Why can't you always have both at once?
+## The essentials
 
-## Why does improving one hurt the other?
+Your service saves a database row for each click on your site. Two questions decide if it's fast enough. How long until one click is saved? That's **latency**. How many clicks can it save each second? That's **throughput**.
 
-Take the event service. Suppose every database write has a fixed cost of 10 ms (a network round trip plus the commit, the step that makes the write durable), and each row inside the write adds 0.1 ms. Writing events one at a time costs 10.1 ms each, so a lone write's latency is low, about 10 ms. But one writer, waiting on each write before starting the next, manages only about 99 writes per second, because each one pays the full 10 ms.
+They sound alike, but they pull against each other. The usual way to raise throughput is to handle work in groups, and then each item has to wait for its group. A bus carries more people an hour than a taxi, but you have to wait for it to leave.
 
-Now suppose events arrive at 1,000 per second. One at a time, the service falls far behind, and a line of unsaved events grows without limit. The standard fix is **batching**: collect 100 events and write them together. That costs 10 + 100 × 0.1 = 20 ms per batch, which is 5,000 events per second of capacity, fifty times better. See [Batching and Asynchronous Writes](/systems-and-infrastructure/batching-and-asynchronous-writes) for the full technique.
+So the right choice depends on who is waiting.
 
-Look at what happened to latency, though. At 1,000 events per second, a batch of 100 takes 100 ms to fill. The first event in a batch waits about 100 ms for its companions and then another 20 ms to be written: 120 ms, where a lone write took 10. The last event waits no time to fill and takes 20 ms. Averaged over the batch, it's about 70 ms. Capacity went up fiftyfold, and each event now takes about seven times as long as a lone write would. At 1,000 a second that is still a win, since the unbatched line was growing without limit, but at low traffic you would be paying latency to buy throughput nobody needs.
+**Rule of thumb.** If a person is waiting, protect latency, and group work only up to a short time limit. If nobody is, use large groups and go for throughput. Measure both whenever you change either.
 
-## What about adding more workers?
+## A simple example
 
-The other way out is to run many writers at once. Several workers writing in parallel (a [worker pool](/systems-and-infrastructure/worker-pools)) raise throughput, because while one waits on the database another can be working. Little's Law, below, says how many: at 1,000 events a second and 10.1 ms each, about 10 writers keep up without batching. But the workers share things: the database's connections, a lock on a hot row, the CPU. Past some point each new worker mostly adds waiting, so every request takes longer, and total throughput flattens and can even fall. Doubling the workers doesn't double anything once the shared resource is the limit.
+Each write to the database costs 10 ms, plus 0.1 ms for every row in it:
 
-## How do the two numbers connect?
+```text
+one at a time   10 + 0.1 = 10.1 ms for 1 row        ≈ 99 clicks a second
+100 together    10 + 100 × 0.1 = 20 ms for 100 rows = 5,000 clicks a second
+```
 
-**Little's Law** ties them together: `L = λW`. Here `L` is the average number of requests inside the system at once, `λ` (lambda) is the rate at which requests arrive, and `W` is the average time each spends in the system, which is its latency. It holds for any stable system, whatever its internals.
+At 1,000 clicks a second, the first way can't keep up, so grouping, or [batching](/systems-and-infrastructure/batching-and-asynchronous-writes), is the only one of the two that works. But look at what one click now goes through:
 
-Check it against the batched service. Events arrive at 1,000 per second and spend about 0.07 s each in the system, so `L = 1,000 × 0.07 = 70` events are in flight on average: the ones waiting for a batch to fill and the ones being written. The law makes one fact hard to ignore. If you hold throughput fixed and latency rises, more work piles up inside the system. If you push arrivals past what the system can finish, `L` has nowhere to level off, and a queue grows. That queue is where latency goes to get much worse; the usual defence is [backpressure](/systems-and-infrastructure/backpressure), refusing or slowing new work instead of letting the line grow. The raw costs behind numbers like the 10 ms above are in [Numbers Every Engineer Should Know](/engineering-practices/numbers-every-engineer-should-know).
+```text
+100 clicks arrive in   100 ÷ 1,000 = 0.1 s = 100 ms
+the first click        waits 100 ms + 20 ms to write = 120 ms
+```
 
-## Which one should you optimize?
+It was about 10 ms alone. Nobody is watching for a click to be saved, so that's a good trade.
 
-It depends on who is waiting. If a person is watching a screen, latency wins, and you should look at the slow tail as well as the average. A "p99" latency is the time that 99 percent of requests beat, so the slowest 1 percent are worse than that. If nobody is waiting on any individual item, such as a nightly job loading millions of records, throughput wins and a long wait per record is fine.
+## A harder example
 
-You can bound the latency cost by batching on size and on time: write when 100 events have gathered or when 20 ms have passed, whichever comes first. Under heavy load batches fill to the size limit and throughput stays high; when traffic is light, the time limit keeps latency bounded. When one system holds both kinds of work, a [message queue](/systems-and-infrastructure/message-queues) between them lets each side run at its own pace.
+At night, traffic drops to 10 clicks a second. A batch of 100 now takes 100 ÷ 10 = 10 seconds to fill, and there's no need for it, because even one at a time could keep up. Then your team adds a live dashboard, so somebody is waiting after all.
 
-**Rule of thumb.** Decide who is waiting on each request. If a person is, protect latency and batch only up to a short, fixed time limit. If no one is, batch as large as memory and failure recovery allow, and measure both numbers whenever you change either.
+Send the batch when it has 100 clicks, or when 50 ms have passed, whichever comes first:
 
-## Where you'll meet this
+```text
+day     1,000 × 0.05 = 50 clicks a batch
+        10 + 50 × 0.1 = 15 ms to write, so it easily keeps up
+night   usually 1 click a batch, saved within about 50 + 10 = 60 ms
+```
 
-In chat and messaging, a message should show up in well under a second, so senders are served one at a time or in tiny batches, while the history written behind the scenes can be grouped heavily. A notification or email pipeline serves both kinds: a password-reset message is latency-sensitive and a bulk announcement is throughput-sensitive, so the two usually travel on separate queues so a large send doesn't sit in front of an urgent one.
+By day, no click normally waits longer than 50 + 15 = 65 ms, down from 120. The price is more, smaller writes. If traffic more than doubles, batches reach 100 again before the time is up, so the service can still save 5,000 a second. The time limit protects latency when it's quiet, and the size limit takes over when it's busy.
+
+## Watch out for
+
+- **Looking only at the average.** An average of 70 ms can hide one request in a hundred that takes 3 seconds. Watch the **p99** too, the time that 99% of requests beat.
+- **Running close to full.** As work arrives nearly as fast as you can finish it, waiting lines grow and latency shoots up. Leave some room, and limit the line (see [Backpressure](/systems-and-infrastructure/backpressure)).
+- **Adding workers without end.** More workers raise throughput until they compete for the same database or CPU. After that, each one mostly adds waiting.
+- **Mixing urgent and bulk work.** A password email shouldn't wait behind a million newsletters. Give each its own queue.

@@ -117,7 +117,7 @@ The cost is a visible wait and a component that must be up. It also takes the 33
 
 ## Decision: conditional updates on seat rows
 
-Two shoppers click 114-K-12 together. The simpler way to pick the winner is to lock the seat's row first with `SELECT ... FOR UPDATE` ([pessimistic locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking)): read the seat, decide in application code, then write. That is correct, and fast enough at 500 holds a second. It breaks on a stall. Read, decide and write are separate round trips, so a server that stalls in the middle keeps its seats locked until the database's lock timeout. Assume we configure 5 seconds (PostgreSQL's default is no timeout, so waiters wait forever):
+Two shoppers click 114-K-12 together. The simpler way to pick the winner is to lock the seat's row first with `SELECT ... FOR UPDATE` ([pessimistic locking](/systems-and-infrastructure/race-conditions)): read the seat, decide in application code, then write. That is correct, and fast enough at 500 holds a second. It breaks on a stall. Read, decide and write are separate round trips, so a server that stalls in the middle keeps its seats locked until the database's lock timeout. Assume we configure 5 seconds (PostgreSQL's default is no timeout, so waiters wait forever):
 
 ```text
 lock timeout against the p99 target:

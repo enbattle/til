@@ -1,87 +1,53 @@
 ---
 title: JSON Web Tokens (JWT)
-summary: A signed token a server can verify without a lookup, set against the session cookie it competes with, with what each costs in revocation, scale and attack surface.
+summary: A signed token lets any server check who is calling without looking anything up, but it stays valid until it expires, even if you want to cancel it.
 date: 2026-09-14
 ---
 
-Say you run a notes app with three API servers behind a [load balancer](/systems-and-infrastructure/forward-vs-reverse-proxy), which spreads requests across them. Priya logs in, and her next request, a few seconds later, may land on any of the three. Each server has to answer one question without asking her to log in again: who is this?
+## The essentials
 
-This page covers the standard answer and its lookup, a token that skips the lookup, what that costs, and where the token should live.
+Priya logs in to your notes app, which runs on three servers. Her next request may reach any of them. How does that server know it's her?
 
-## The obvious answer: a session
+The usual answer is a **session**: store "this is Priya" in a shared database, and give her browser a random ID in a cookie. Every request then needs a lookup.
 
-On login the server writes a record saying "this is Priya", in memory, Redis or a table, and sends back a random ID in a cookie. The browser attaches that cookie to every request, and the server looks the ID up to find out who is calling. A record like this is a **session**.
+To skip the lookup, let the token carry the facts itself: "user 42, valid until 3:00". So that nobody can edit it, the server adds a code that only the holder of a secret key can produce. That code is a **signature**, and any of your servers can check it. In a standard format, the whole thing is a **JSON Web Token (JWT)**.
 
-The lookup is the cost: all three servers need the same store, or the load balancer must send Priya back to the one server holding her record ("sticky sessions"). The payoff is control: delete the record and she is logged out at once.
+The price is control. Nothing is stored, so there's nothing to delete. A stolen token works until it expires.
 
-Could the server skip the store and put "user_42" in the cookie? Priya could edit it to "user_1". The claim must resist unnoticed edits.
+**Rule of thumb.** Use a session cookie for an ordinary web app. Use JWTs when several services or domains have to check who is calling, and make them expire within minutes.
 
-## Signing the claim
+## A simple example
 
-Suppose the server mixes a secret key into a fingerprint of the claim. That fingerprint is the **signature**, and the keyed recipe is an **HMAC** (see [encoding, hashing and encryption](/computing-fundamentals/encoding-hashing-and-encryption)). Change one character of the claim and the fingerprint no longer matches, and forging a new one needs the key. Any server with the key recomputes and compares, with no lookup.
-
-A claim plus its signature, in a standard layout, is a **JSON Web Token** (JWT): `header.payload.signature`, joined by dots. The header names the signing algorithm, and the payload holds the claims as JSON:
-
-```json
-{
-  "sub": "user_42",
-  "role": "admin",
-  "iat": 1735689600,
-  "exp": 1735693200
-}
-```
-
-Here `sub` is the subject, `iat` the issue time and `exp` the expiry, as seconds-since-1970 timestamps. Each part is **base64url**-encoded: [Base64](/computing-fundamentals/encoding-hashing-and-encryption) with `-` and `_` in place of `+` and `/`, and no `=` padding, so it is safe inside a URL. Priya's client sends the token as `Authorization: Bearer <token>`, and any of the three servers can check it.
-
-A signature hides nothing, and encoding is not encryption, so anyone holding Priya's token can read every claim. Keep secrets out of the payload.
-
-Signing has two flavors. With HMAC, one shared key signs and verifies, so every service that checks tokens must hold the secret. With **RSA** or **ECDSA**, a private key makes the signature and a public key checks it, and the public key can go to every service: it confirms tokens but cannot make them.
-
-The lookup is gone. So is something else.
-
-## What keeping no record costs
-
-The server now keeps no record of Priya (it is **stateless**), so the token is valid until its `exp`. If her laptop is stolen, you cannot log her out: cancelling a token early, **revocation**, needs state. The fixes put it back:
-
-- A short `exp`, say 15 minutes, with a longer-lived **refresh token** that is checked against the database whenever a new JWT is issued. A stolen JWT then works at most 15 minutes.
-- A denylist of revoked token IDs.
-- A per-user version number, checked on sensitive actions.
-
-Size is the other cost, because the token rides on every request:
+A JWT has three parts, joined by dots:
 
 ```text
-header     {"alg":"HS256","typ":"JWT"}   27 bytes  → 27 × 4 ÷ 3 = 36 characters
-payload    the claims above              66 bytes  → 66 × 4 ÷ 3 = 88 characters
-signature  HMAC-SHA256 output            32 bytes  → 32 × 4 ÷ 3 ≈ 43 characters
-two dots                                              2 characters
-total                                                 169 characters
+header      {"alg": "HS256", "typ": "JWT"}
+payload     {"sub": "user_42", "role": "admin", "exp": 1735693200}
+signature   made from both of those and the secret key
 ```
 
-Base64 turns every 3 bytes into 4 characters, hence the × 4 ÷ 3. The signature rounds up because base64url drops the `=` padding: 32 bytes gives 43 characters, not 44. A session ID of 16 random bytes is 32 hex characters, so the token is 169 ÷ 32 ≈ 5 times larger, and real tokens with more claims reach several hundred bytes.
+`sub` says who it's about, and `exp` says when it expires. If Priya changes "user_42" to "user_1", the signature no longer matches, and the server refuses it.
 
-The two answers also differ in how they travel, which decides what an attacker can reach.
+The first two parts are only [encoded, not encrypted](/computing-fundamentals/encoding-hashing-and-encryption). Anyone holding the token can read them, so put no secrets there.
 
-## Where the token lives
+If other services need to check tokens too, sign with a key pair. The private key makes signatures, and the public key can only check them.
 
-|                     | Session + cookie           | Signed token                            |
-| ------------------- | -------------------------- | --------------------------------------- |
-| Default transport   | Cookie, sent automatically | Header, attached by your code           |
-| Main attack surface | [CSRF](/security/csrf)     | [XSS](/security/xss), if JS can read it |
+## A harder example
 
-A cookie rides along on cross-site requests, so session auth needs CSRF defences such as `SameSite`. A token in a header is not attached automatically, so it is immune to CSRF. But if the client keeps it in `localStorage` so JS can attach it, any XSS payload can read it and send it to an attacker. Whoever holds it is Priya, hence **bearer token**. Send it only over TLS.
+Priya's laptop is stolen, and she clicks "log out everywhere". With sessions, you delete her records and it's done. With JWTs, the thief's token keeps working.
 
-One question remains: should the server believe what the token says about itself?
+You could check a list of cancelled tokens on every request, but that's the lookup you were avoiding. The usual compromise uses two tokens:
 
-## Can the token lie about how to verify it?
+```text
+JWT             lasts 15 minutes   checked with no lookup
+refresh token   lasts weeks        checked in the database, only to get a new JWT
+```
 
-The header's `alg` field names the signing algorithm, and a naive verifier trusts it. Set `alg` to `none` and some libraries skip signature checking, accepting any payload. Or take a server that signs with RSA, whose public key is published. An attacker sets `alg` to HMAC and signs a forged token using that public key as the HMAC secret. A verifier that branches on `alg` recomputes the HMAC with that key and accepts it. Both have hit real libraries.
+Cancel the refresh token, and the thief is out within 15 minutes. If even that is too long, as it might be at a bank, use sessions.
 
-The fix is to hardcode the expected algorithm in server code and reject any token that names another. A valid signature also doesn't mean the token is meant for you, so check `exp`, the issuer (`iss`) and the audience (`aud`) too. So which answer fits Priya's app?
+## Watch out for
 
-## Choosing for Priya's app
-
-- **One server-rendered backend:** sessions. They are simpler, and logout works.
-- **A single-page app or mobile client calling several APIs, or services calling each other:** tokens, because statelessness and cross-domain use outweigh the revocation gap. Identity tokens from an external login provider are JWTs too; see [OAuth and OIDC](/security/oauth-oidc).
-- **A hybrid:** a short-lived JWT in an `HttpOnly`, `SameSite` cookie. The browser attaches it, JS cannot read it, so XSS cannot steal it, and the short lifetime bounds the revocation gap.
-
-**Rule of thumb.** A JWT trades instant revocation for freedom from shared state, so reach for one only when many services or domains must verify identity, and keep it short-lived; otherwise a session cookie is simpler and safer.
+- **Letting the token choose how it's checked.** The header names the signing method, and an attacker can change it to `none`. Fix the method in your code and refuse any other.
+- **Checking only the signature.** Also check that it hasn't expired, and that it was issued by who you expect (`iss`) and for your service (`aud`).
+- **Keeping it where scripts can read it.** A token in `localStorage` can be copied by any [injected script](/security/xss). A cookie marked `HttpOnly` prevents that, but then other sites can trigger requests that carry it, so protect against [CSRF](/security/csrf).
+- **Stale facts.** If Priya stops being an admin, her token says she is one until it expires. Look up important permissions fresh.
