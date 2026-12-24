@@ -407,3 +407,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/outbox-pattern.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 16. Nothing found. |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/idempotency.md | 0 | 1/1/0 | 1 | 1 | Compact format, batch 16. High: a key made on each click would let the double-click example charge twice. The user approved the fix. Also a lost warning about naming an end result after a read. kinds: inconsistency, compression |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/exponential-backoff.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 16. Its shared finding is counted under message-queues. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/cqrs.md | 0 | 0/3/0 | 2 | 1 | Compact format, batch 17. Skipping old events loses data unless each carries the full row; that fix made a later line inaccurate. Also too many terms, and a bold lead undefined. kinds: wrong-claim, jargon |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/database-indexing.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 17. The term came before its description. kinds: jargon |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/database-connection-pooling.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 17. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/n-plus-one-queries.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 17. Nothing found. |  |

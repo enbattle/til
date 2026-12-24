@@ -1,63 +1,68 @@
 ---
 title: The N+1 Query Problem
-summary: Code that runs one query for a list and then one more per row turns a single page view into dozens of database round-trips, and you fix it by fetching the related rows in one or two queries instead.
+summary: Code that runs one query for a list and another for each item gets slower as the list grows, and fetching the related rows together fixes it.
 date: 2026-09-15
 ---
 
-Say you are building a feed page that shows 50 blog posts, each with its author's name. The posts live in one table and the authors in another, so one query can't give you the posts and their authors unless it joins the two tables. The obvious code asks for the posts first, then goes around the loop for the rest:
+## The essentials
 
-```python
-posts = db.query("SELECT * FROM posts LIMIT 50")  # 1 query
+Your page shows 50 blog posts with their authors' names. The code fetches the posts with one query, then loops over them and fetches each author. That's 1 + 50 = 51 queries for one page.
 
-for post in posts:
-    post.author = db.query(
-        "SELECT * FROM users WHERE id = ?", post.author_id
-    )  # 1 query per post, run 50 times
-```
+Each query is quick for the database. What costs time is the trip there and back, and the 51 trips happen one after another. For a list of N items, that's N + 1 trips, which gives the **N+1 query problem** its name.
 
-That is 51 queries to render one page. This is the **N+1 query problem**: one query fetches a list of `N` rows, then a loop issues one more query per row to fetch something related to it. The number of queries grows with the size of the list, when it should stay at a small constant.
+It's easy to miss. With 5 posts in your test data the page feels instant. And many programs use an **ORM**, a library that turns rows into objects, which can run a query behind the scenes when you only write `post.author`.
 
-## Why is 51 queries a problem?
+**Rule of thumb.** Never run a query inside a loop over rows. Collect what the loop needs, and fetch it all in one or two queries first.
 
-Each query is a **round-trip**: the application sends the request over the network, the database runs it, and the answer travels back. The database's work on a lookup by primary key is tiny. The trip is what costs you, and here the trips happen one after another. If each takes about 1 ms, the page spends roughly 51 ms waiting. With the fix below it spends about 2 ms. Ask for 500 posts and the first version takes ten times longer, while the second barely changes. A related cost is that the queries tie up a [database connection](/systems-and-infrastructure/database-connection-pooling) for the whole loop, so a burst of these pages can use up the pool.
+## A simple example
 
-## Why does it survive until production?
-
-In development you have 10 rows of test data, so the page makes 11 queries and feels instant. In production the list has real size and the same code makes thousands. Nothing in the code looks wrong either, because the loop often isn't yours. An **ORM** (object-relational mapper, a library that lets you work with database rows as ordinary objects instead of writing SQL) usually does **lazy loading**: it fetches `post.author` from the database the first time you touch it. So the loop body reads `post.author.name`, a plain attribute access, and a query fires behind it, once per row.
-
-## How do you fix it?
-
-The data fetch has to move out of the loop. There are two ways. Fetch it in the same query with a **join**, which combines rows from two tables on a shared value:
-
-```python
-posts = db.query("""
-    SELECT posts.*, users.name AS author_name
-    FROM posts JOIN users ON users.id = posts.author_id
-    LIMIT 50
-""")
-```
-
-Or run one extra query for all the related rows at once, then match them up in memory:
+This is the loop. Each time round, it makes another trip to the database:
 
 ```python
 posts = db.query("SELECT * FROM posts LIMIT 50")
-author_ids = {p.author_id for p in posts}
-authors = db.query("SELECT * FROM users WHERE id IN (?)", author_ids)
-by_id = {a.id: a for a in authors}
+for post in posts:
+    post.author = db.query("SELECT * FROM users WHERE id = ?", post.author_id)
 ```
 
-Which one should you pick? The join is a single trip, but if a post carried many comments, joining comments would repeat each post's columns once per comment. Two queries send each row once and cost one extra trip. Most ORMs offer both under the name **eager loading**, meaning you declare up front which relations you will need. Rails has `eager_load` (join) and `preload` (second query), with `includes` picking one for you; Django has `select_related` (join) and `prefetch_related` (second query); and SQLAlchemy has `joinedload` (join) and `selectinload` (second query). Either way, 51 queries become 1 or 2.
+Every post has one author, so ask for the names in the same query. Combining two tables like this is a **join**:
 
-This is the same idea as [batching](/systems-and-infrastructure/batching-and-asynchronous-writes): many small requests become one larger one, so you pay the per-trip cost once.
+```sql
+SELECT posts.*, users.name
+FROM posts JOIN users ON users.id = posts.author_id
+LIMIT 50
+```
 
-## How do you catch it before your users do?
+If each trip takes 1 ms:
 
-Count queries instead of only checking output. A test can assert that rendering the feed issues at most 2 queries, and it fails the day someone adds a lazy relation to the loop. A request trace showing dozens of near-identical statements that differ only in one `WHERE id = ?` value is the usual production signature. During development, turn on the ORM's query log, or use a tool built for this such as Bullet for Rails or `django-debug-toolbar` for Django.
+```text
+             50 posts   500 posts
+loop         51 ms      501 ms
+join         ~1 ms      a little more
+```
 
-If the page is still slow once the count is down to 2, the problem is something else. Often a query is scanning a whole table because it lacks an [index](/systems-and-infrastructure/database-indexing). Fewer queries and faster queries are separate fixes for a slow page, and it takes a measurement to tell which you need. The loop is also a case where [latency and throughput](/systems-and-infrastructure/latency-vs-throughput) tell different stories: the database is barely loaded, yet the page is slow, because 51 small waits add up one after another.
+## A harder example
 
-**Rule of thumb.** If a query sits inside a loop over rows, move it out: fetch everything the loop needs up front in one query with a join, or in one batched query keyed by the collected IDs.
+Now each post also shows its comments, about 100 each. You use a join again, and the page gets slower. A join returns one row for every comment, and each row repeats the whole post. With posts of 10 KB:
 
-## Where you'll meet this
+```text
+join          50 × 100 = 5,000 rows, each with a copy of its post
+              5,000 × 10 KB = 50 MB
+two queries   50 posts × 10 KB = 0.5 MB, plus the comments on their own
+```
 
-A chat server loading a conversation hits it when it looks up each message's sender one message at a time instead of fetching the distinct senders together. A news feed or timeline does the same to authors, likes and attachments, so a single page view quietly becomes dozens of queries. In a background job, such as one that builds a notification or email digest, the loop is easy to miss, since nobody is waiting on a page and the job just runs long.
+So when each item has many related rows, use a second query, and match the results up in your code:
+
+```sql
+SELECT * FROM comments WHERE post_id IN (1, 2, 3, …)
+```
+
+That's 2 trips, however many posts there are. Use a join when each item has one related row, such as an author.
+
+An ORM can do either if you say in advance what you'll need. In Django these are `select_related` for a join and `prefetch_related` for a second query. This is called **eager loading**.
+
+## Watch out for
+
+- **Testing only the output.** The page looks right either way. Add a test that counts the queries, such as "this page makes at most 3", and it fails when someone adds a query to the loop.
+- **Loops in background jobs.** Nobody is watching the page load, so a nightly job can make 100,000 trips unnoticed. Look for many near-identical queries in the database's log.
+- **Fetching everything just in case.** Loading comments that the page never shows is also waste. Ask for what this page uses.
+- **Blaming the count when one query is slow.** If two queries still take a second, one of them probably needs an [index](/systems-and-infrastructure/database-indexing).
