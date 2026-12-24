@@ -62,13 +62,9 @@ const PENDING_WORD_BUDGET = 1000;
  * a new topic to it.
  */
 const PENDING: ReadonlySet<string> = new Set([
-  'security/jwt',
-  'security/oauth-oidc',
-  'security/sql-injection',
   'systems-and-infrastructure/backpressure',
   'systems-and-infrastructure/batching-and-asynchronous-writes',
   'systems-and-infrastructure/latency-vs-throughput',
-  'systems-and-infrastructure/rate-limiting',
   'systems-and-infrastructure/worker-pools',
 ]);
 

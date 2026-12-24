@@ -419,3 +419,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/observability.md | 0 | 0/2/0 | 2 | 1 | Compact format, batch 19. Blamed a version by count, with no share of traffic; the rule of thumb missed the harder example. kinds: wrong-claim, inconsistency |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/self-healing-systems.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 19. The platform and Kubernetes were never introduced. kinds: jargon |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/websockets-vs-sse-vs-long-polling.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 19. A cut made catch-up after a dropped SSE connection sound automatic. kinds: compression |  |
+| 2026-12-23 | add-topic src/content/security/sql-injection.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 13. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/security/jwt.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 13. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/security/oauth-oidc.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 13. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/rate-limiting.md | 0 | 1/0/0 | 2 | 1 | Compact format, batch 13. High: a cut left an approximate counter as the advice for a strict limit. The user approved the fix. kinds: compression, wrong-claim |  |
