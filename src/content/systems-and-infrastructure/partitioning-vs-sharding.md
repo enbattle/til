@@ -1,118 +1,62 @@
 ---
 title: Partitioning vs. Sharding
-summary: Partitioning splits a table into pieces, often on one machine, to keep it manageable; sharding puts those pieces on different machines to get more capacity.
+summary: Partitioning splits a big table into pieces that are easier to manage, and sharding puts the pieces on different servers when one can't cope.
 date: 2026-09-15
 ---
 
-Your online shop has an `orders` table, and it is getting big: 10 million new
-rows a month, so about 600 million after five years. Queries slow down, and
-deleting old rows takes hours. You have two ways to split the table, and the
-words for them get used interchangeably even though they solve different
-problems.
+## The essentials
 
-**Partitioning** means dividing one logical table into smaller physical pieces
-by a rule, so queries still see a single table. **Sharding** is partitioning
-where the pieces live on different database servers, and usually the
-application has to route each query to the right one. Every shard is a
-partition, but a partition is a shard only if it sits on a different server
-from the others.
+Your shop's `orders` table gains 10 million rows a month. After five years it holds 600 million, reports are slow, and deleting old orders takes hours. You can split it in two ways:
 
-## What does partitioning fix?
+- **Partitioning** divides the table into smaller pieces by a rule, such as one for each month. They usually stay on the same server, and your queries still see one table.
+- **Sharding** puts the pieces on different servers. Each server, or **shard**, holds some of the rows, and every query has to be sent to the right one.
 
-Start with the cheaper option. Most relational databases can split a table
-inside one server and hide the split from queries. Here `orders` is split by
-month:
+The first makes a big table easier to work with. The second adds capacity, because more machines share the work. But it also makes anything that touches two pieces harder.
+
+**Rule of thumb.** Partition first. Shard only when one server can't hold the data or keep up with the writes, and split by the column that your most frequent queries already use.
+
+## A simple example
+
+Most databases can partition by month for you. You say which column decides the piece, and create one piece for each month:
 
 ```sql
-CREATE TABLE orders (
-  id bigint,
-  customer_id bigint,
-  created_at timestamp
-) PARTITION BY RANGE (created_at);
+CREATE TABLE orders (id bigint, customer_id bigint, created_at timestamp)
+  PARTITION BY RANGE (created_at);
 
 CREATE TABLE orders_2026_06 PARTITION OF orders
   FOR VALUES FROM ('2026-06-01') TO ('2026-07-01');
 ```
 
-After five years there are 60 monthly partitions of about 10 million rows each.
-A query for June's orders gets **pruned**: the database sees from the filter
-that only `orders_2026_06` can match and never reads the other 59. And
-retiring a five-year-old month means dropping one partition, which takes
-moments, instead of deleting 10 million rows one by one.
+```text
+five years   5 × 12 = 60 pieces of about 10 million rows
+June report  reads 1 piece and skips the other 59
+old month    drop one piece in moments, not 10 million single deletes
+```
 
-What partitioning does not do by itself is add capacity. All 60 partitions share the same
-CPU, memory and disk, so if the one server is out of room or throughput, you
-have reorganized the problem without solving it.
+The database sees from the dates in your query which pieces it needs, so your code doesn't change. All the pieces are still on one server, sharing its disk and CPU.
 
-## When do you need sharding?
+## A harder example
 
-When one machine is the limit: the data will not fit on its disk, or
-the write rate is more than it can sustain. Then you move pieces onto separate
-servers, each called a **shard**, and every row has to be sent to the right
-one. The rule that decides is the **shard key**, a column whose value picks the
-shard. For `orders` the candidate is `customer_id`. There are three common
-ways to turn a key into a shard:
+The shop keeps growing, and one server can no longer keep up with the writes. The pieces already exist, so why not put each month on its own server?
 
-- **Range.** Customers 1 to 1,000,000 on shard A, the next million on shard B.
-  Range queries stay on one shard, but new customers all have the highest IDs,
-  so one shard takes every new signup.
-- **Hash.** Run the key through a hash function and use the result to choose a
-  shard. Load spreads evenly, but a query over a range of keys must ask every
-  shard.
-- **Directory.** A lookup table records which shard holds each key. You can
-  move one customer at a time, but the table is now a service that must stay
-  up and fast, and each query pays an extra lookup.
+Because every new order belongs to this month. One server would take all the writes, and the others would sit idle. The rule that made cleanup easy is wrong for spreading the load.
 
-Say you hash `customer_id` across 4 shards. A customer's orders now live
-together, so "show me my orders" asks one shard. But "all orders from June"
-has no customer in it, so it goes to all 4 shards and the results are merged.
-A shard key makes the queries that filter by it cheap and the rest expensive,
-and no key serves every query. Pick the one your most common queries already
-filter by.
+So split by customer. The column you choose is the **shard key**:
 
-## What gets harder once you shard?
+```text
+shard = hash(customer_id) % 4
 
-Three things, and each is a cost partitioning never charged you.
+"my orders"        one customer, so ask 1 shard
+"all June orders"  every customer, so ask all 4 and combine
+```
 
-**Joins and transactions that span shards.** Placing an order that decrements
-a product's stock touches the customer's shard and wherever the product
-lives. A single database would make that atomic for free. Across shards you
-need extra machinery, such as two-phase commit (every shard promises it can commit, then all
-commit together) or a design that
-avoids the situation.
+New orders now spread over four servers, and the page that customers open most still asks only one. The June report got more expensive, and that's the price.
 
-**Hot shards.** Hashing evens out keys, not traffic. If one customer is a
-reseller placing a thousand times more orders than average, their shard is
-busy however well the others are balanced. You can add a random suffix to
-that customer's key so their rows spread out (at the price of reading all the
-suffixes back), move them to a shard of their own, or cache their reads.
+You can also use both, by splitting each shard's table by month. Then old orders are still easy to drop.
 
-**Changing the shard count.** With a plain `hash(key) % 4`, going to 5 shards
-changes the answer for most keys. A key keeps its shard only when the hash
-gives the same remainder for 4 and for 5, which is true for 1 hash value in
-5, so about 80% of rows have to move. [Consistent
-hashing](/systems-and-infrastructure/consistent-hashing) is built to avoid
-this: adding a shard moves only about 1/5 of the keys, the ones the new shard
-takes over.
+## Watch out for
 
-## Do you have to choose?
-
-No, and large systems usually do both. Each of the 4 shards can hold its own
-`orders` table partitioned by month, so each shard prunes queries and drops old
-months quickly, and the shards provide the capacity.
-
-**Rule of thumb.** Partition first: it keeps a big table fast and easy to
-maintain on one server. Shard when a single machine's storage or write
-throughput is the limit, because it adds capacity and also adds cross-shard
-queries and transactions.
-
-## Where you'll meet this
-
-A notification or email pipeline keeps a delivery log that is written
-constantly and kept only for a while, which suits date partitions on one
-database long before it needs more machines: old months are dropped whole. A
-URL shortener's hot path is a lookup by one short code, so hashing that code
-across shards costs that lookup nothing. Payments and
-checkout are where sharding hurts: a transfer between two accounts held on
-different shards is the cross-shard transaction that a single database
-handles with an ordinary transaction.
+- **Changes that cross shards.** Moving money between customers on two servers is no longer one transaction. Choose a key that keeps what changes together in one place, or use a [saga](/systems-and-infrastructure/saga-pattern), a series of steps that each have an undo.
+- **One very busy customer.** Hashing spreads customers evenly, not their traffic. Give a giant customer a shard of their own.
+- **Adding a shard later.** Going from `% 4` to `% 5`, a row stays only if both give the same answer, which is 4 of every 20 hash values. The other 16 ÷ 20 = 80% of the rows move. With [consistent hashing](/systems-and-infrastructure/consistent-hashing), only the new shard's share moves, about 1 in 5.
+- **Sharding too early.** An [index](/systems-and-infrastructure/database-indexing), a bigger server or [read replicas](/systems-and-infrastructure/read-replicas) may be enough for years. Try those first.

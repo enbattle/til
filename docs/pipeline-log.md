@@ -411,3 +411,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/database-indexing.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 17. The term came before its description. kinds: jargon |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/database-connection-pooling.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 17. Nothing found. |  |
 | 2026-12-23 | add-topic src/content/systems-and-infrastructure/n-plus-one-queries.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 17. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/cap-theorem.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 18. Said both sides must refuse, which is not so with a primary. kinds: wrong-claim |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/sql-vs-nosql.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 18. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/partitioning-vs-sharding.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 18. 80% given without its working; saga used without a gloss. kinds: estimate, jargon |  |
+| 2026-12-23 | add-topic src/content/systems-and-infrastructure/distributed-locks.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 18. The example described the wrong state and ignored the advice to use a shared database. kinds: inconsistency |  |
