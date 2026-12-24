@@ -74,7 +74,8 @@ don't ship it.
 up to four topics or two case studies, on one branch. Everything drafted stays
 in your context and is re-read on every turn, so more than that goes in another
 batch, in a fresh session, after the user has merged this one (no stacked pull
-requests). A merge is one item, logged under the surviving page; a page that only
+requests). If the user asks for one pull request over several batches, commit each
+reviewed batch to the same branch and push once at the end. A merge is one item, logged under the surviving page; a page that only
 receives moved prose isn't an item.
 
 1. Draft every item yourself, one after another. After each, run
