@@ -1,69 +1,49 @@
 ---
 title: The Testing Pyramid
-summary: Unit, integration and end-to-end tests catch different bugs at different costs, which is why most suites keep many cheap tests and few expensive ones.
+summary: Small tests are fast and point at the bug, and big ones check that everything works together, so keep many of the first and few of the last.
 date: 2026-09-14
 ---
 
-Say you run an online shop, and you have just added coupons: a customer types a code at checkout and the cart total drops. You want to know it works after every future change. What kind of test do you write, and how many?
+## The essentials
 
-This page tries the obvious answer, clicking through the shop like a customer, then covers the three kinds of test, the pyramid they form, other shapes, and how to choose.
+You add coupons to your online shop. The most convincing test acts like a customer: it opens a browser, types the code and checks the total. But it takes seconds, sometimes fails for no real reason, and when it fails you don't know which part broke. With hundreds of them, people stop running the tests.
 
-## The obvious approach: test it like a customer
+Smaller tests fix that, and each kind catches different bugs:
 
-The direct test does what a customer does. A script opens the checkout page in a browser, enters `SAVE10`, and reads the total. This is an **end-to-end test**: it drives the whole assembled system from the outside.
+- Check one function by itself. This is very fast, and points straight at the mistake. It's a **unit test**.
+- Check that real parts work together, such as your code and a database. That's an **integration test**.
+- Drive the whole system as a user would, as in the browser test above. That's an **end-to-end test**.
 
-Now test every coupon rule this way. Say there are 200 cases, and a browser test takes about 4 seconds.
+Many of the first, some of the second and few of the third makes a **testing pyramid**.
 
-```text
-200 tests × 4 seconds = 800 seconds ≈ 13 minutes per run
-```
+**Rule of thumb.** Test each behavior at the lowest level that can catch its bug. Keep end-to-end tests for the few journeys that must never break.
 
-Thirteen minutes is too long to wait before every commit, so people stop running the suite. A test is **flaky** when it sometimes fails with no code change, and browser tests flake because they depend on timing, the network and shared test data. If each test fails for no reason about 1 run in 50, a run has about 200 ÷ 50 = 4 false failures. Once people learn a red build is usually noise, they stop trusting it. And a failure could come from the page, server, database or test environment, so you start by investigating.
+## A simple example
 
-So this approach is slow, noisy and hard to debug. Tests of smaller pieces would fix that, if they gave the same confidence.
-
-## Three kinds of test, three kinds of bug
-
-A **unit test** runs one function in isolation, with no real database, network or browser. You call `applyDiscount(cart, coupon)` with many coupons and check each total. A failure points at one branch of one function. The 200 rule cases as unit tests, at about 5 milliseconds each, take 200 × 0.005 = 1 second.
-
-But unit tests can't see everything. Say `applyDiscount` calls a lookup in the database, and the unit test replaces the database with a **mock**, a stand-in that returns canned answers. If coupon codes are stored uppercase and the real lookup compares case-sensitively, every unit test passes while customers typing `save10` get nothing.
-
-An **integration test** catches that. It runs real pieces together, such as the lookup against a real test database, so the real comparison rules apply. It costs more than a unit test, since a database must start, but far less than a browser.
-
-So unit tests catch wrong logic, integration tests wrong wiring between pieces, and end-to-end tests what exists only in the assembled system, like an "Apply coupon" button never connected to `applyDiscount`. Each costs more than the one before. Which mix should we buy?
-
-## Why the pyramid shape?
-
-Draw unit tests as a wide base, integration tests above them, and a few end-to-end tests as the tip. This is the **testing pyramid**: speed, flakiness and debugging all get worse as you climb, so put the most tests at the bottom.
-
-For the shop, that means the 200 coupon rules as unit tests, 20 integration tests at about 0.5 seconds each, and 2 end-to-end tests for the journeys that must never break, such as add to cart, apply a coupon, pay.
+There are 200 coupon rules to check. With rough times for each kind of test:
 
 ```text
-unit         200 × 0.005 s =  1 s
-integration   20 × 0.5 s   = 10 s
-end-to-end     2 × 4 s     =  8 s
-total                      ≈ 19 s
+all end-to-end     200 × 4 s                  = 800 s, about 13 minutes
+
+as a pyramid       200 unit        × 0.005 s  =  1 s
+                    20 integration × 0.5 s    = 10 s
+                     2 end-to-end  × 4 s      =  8 s
+                                                19 s
 ```
 
-The inverted shape, mostly end-to-end and manual tests with few unit tests, is Alister Scott's **ice-cream cone**. It works at first, then decays into the slow, flaky suite from the start of this page.
+"SAVE10 takes 10% off" is a rule inside one function, so a unit test is enough. At 19 seconds, you can run everything before each commit.
 
-## When another shape fits
+## A harder example
 
-The pyramid is a default, not a law. The **testing trophy**, Kent C. Dodds's shape popular in frontend work, argues for a thick middle: static checks (type checking and linting, which catch mistakes without running the code) as its base, a few unit tests, mostly integration tests, and a few end-to-end tests. Mock-heavy unit tests can pass while the wiring is broken, like the mocked lookup above, so the trophy favors integration tests. It fits where those are cheap, such as when the database starts in a second. Neither shape helps when what you depend on belongs to another team.
+Every unit test passes, and then customers report that typing `save10` in lowercase does nothing.
 
-## What about other teams' services?
+The unit tests replaced the database with a **mock**, a stand-in that returns prepared answers. The mock found the coupon either way. The real database holds `SAVE10` and treats upper and lower case as different. No number of unit tests would have found that, because the bug was in the part they faked. An integration test that types `save10` against a real database finds it.
 
-Suppose checkout calls a separate payments service owned by another team. Mocking it in unit tests is only your guess about its behavior, and running the real one in every end-to-end test is slow and fragile.
+So the pyramid isn't a law. If most of your code connects things, such as a thin service over a database, then most of its bugs are in the connections. The lowest level that can catch them is an integration test, so you'll have more of those than unit tests.
 
-A **contract test** sits between them. Your team writes down what it sends and what it expects back, for instance "POST `/charges` with an amount and a currency returns a charge id". The payments team runs that expectation against its real service in its own build, so a change that breaks it fails their build before anything ships. Your own tests run against a stub generated from the same contract, so your mock stops being a guess.
+## Watch out for
 
-## Deciding what goes where
-
-That leaves the everyday question of which test a new behavior needs. Ask two questions of any behavior, such as "a 10% coupon rounds correctly".
-
-1. Can a unit test catch it? The rounding rule lives in one function, so yes. Write many unit tests here, including odd cases like zero or negative totals.
-2. If not, what is the cheapest test that can? A wrong lookup needs a real database, so use an integration test. A broken service boundary needs a contract test. Only a bug that exists in the assembled system, like the unwired button, needs an end-to-end test.
-
-When an end-to-end test finds a bug, fix it, then add a lower-level test that would have caught it, so the next one is cheaper.
-
-**Rule of thumb.** Test each behavior at the lowest level that can catch its bug: many fast unit tests, integration tests where real components must meet, contract tests at service boundaries, and a handful of end-to-end tests for the journeys that must never break.
+- **Living with tests that fail at random.** Once people expect false alarms, they miss real ones. Fix such a **flaky** test or remove it.
+- **Guessing how another team's service behaves.** Your mock can be wrong, or go out of date. Write down what you expect, and have the other team run that against their real service. This is a **contract test**.
+- **Fixing a bug without a test.** When an end-to-end test or a customer finds one, add the smallest test that would have caught it.
+- **Chasing a coverage number.** It shows which lines ran, not whether anything was checked.

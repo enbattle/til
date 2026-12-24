@@ -1,43 +1,49 @@
 ---
 title: Focus and Distraction
-summary: Why a dense page gets harder to stay with when your phone is nearby, and which fixes have research behind them.
+summary: A phone within reach pulls at you, and each switch leaves part of your mind behind, so changing your surroundings works better than trying harder.
 date: 2026-09-14
 ---
 
-Say you sit down to read a dense 30-minute chapter, with your phone face-down next to the book. Within a few minutes you have read the same paragraph twice, picked up the phone, put it down, and started over. You were not lazy, and the chapter did not get harder. Why does a phone you are not even using make a hard page so much harder to stay with?
+## The essentials
 
-This page covers what pulls you toward the phone, what each glance costs when you come back, and three changes to your environment that follow from both.
+You sit down to read a difficult 30-minute chapter, with your phone beside the book. Ten minutes later you've read the same paragraph twice and checked the phone three times. You aren't lazy. Two things are working against you:
 
-## Why does the phone pull so hard?
+- **The pull.** Most checks of your phone show nothing much, but now and then there's something good. Rewards that come unpredictably are hard to walk away from, which is also how slot machines work.
+- **The cost of coming back.** After you switch, part of your mind stays on the last thing. Researcher Sophie Leroy calls this **attention residue**.
 
-Take a vending machine that always gives you a snack. You can walk away from it easily. Now take one that gives a snack only occasionally, at random. That one is hard to leave, because the next try might pay off. A reward that arrives after an unpredictable number of tries is called a **variable reward**, and slot machines are built on it. Behavioral psychology has long found that animals and people tend to keep responding under this schedule, often more persistently than when the reward comes on a fixed pattern.
+So the page has to compete with the phone, and every glance makes the page harder to read.
 
-Your phone works like the second machine. Every pull-to-refresh might show something interesting, or nothing. So while you read, part of you is asking whether the phone is about to be more interesting than the page.
+**Rule of thumb.** When something needs your full attention, put the distraction out of reach before you start. If you have to stop partway, write down where you were and what comes next.
 
-That question is where **dopamine** comes in. It is a chemical messenger in the brain, often called "the pleasure chemical," but a better-supported picture treats it as part of a **prediction signal**. It tracks whether something better than expected might be about to happen, and it helps decide what is worth pursuing next. A feed may send that signal far more often than a dense page does.
+## A simple example
 
-It is a hypothesis, not a settled finding, that a day of frequent checking makes a dense page feel slow by comparison. Better supported is the pull itself, and that the pull makes the next check likely. The pull gets you to the phone. The next question is what the glance costs.
+Before you open the book:
 
-## What does a check cost you?
+1. Turn off notifications that aren't urgent.
+2. Put the phone in another room.
+3. Choose a stretch of time, such as 30 minutes, and do only this until it ends.
 
-Suppose you give in and glance at one notification, then return to the chapter. Is the glance free?
+You no longer have to resist the phone every few minutes, because checking it now means getting up. Changing your surroundings so that you meet the temptation less often is called **stimulus control**.
 
-Researcher Sophie Leroy gave the cost a name: **attention residue**. In her experiments, people who switched away from an unfinished task kept part of their attention on it, and they did worse on the next task than people who had been able to finish the first. Leroy proposed that a lack of closure on the first task is what leaves the residue.
+There's nothing special about 30 minutes. Pick a length you can finish, and make it longer later.
 
-Now put it on the chapter. Suppose you check the phone 6 times in the 30 minutes. That is 6 times you come back with part of your mind still on whatever the feed showed you, so you reread the paragraph you were on. This number is made up for illustration, but the structure is not: the cost is measurable in lab studies, and what matters is how many switches add up.
+## A harder example
 
-Don't picture a single glance wiping out your reading. Picture the two mechanisms feeding each other. The feed pulls you out, and the residue makes the way back slower, which makes the page feel even duller next to the phone.
+The next day you're reading the same book at work, for a report. Halfway through a hard section, a colleague needs you for an urgent problem. You can't put your colleague in another room.
 
-So the problem has two parts, and each needs its own fix.
+The interruption is going to happen, so make it cheaper. Before you turn away, write one line:
 
-## What helps, and what the research supports
+```text
+Page 41: he argues costs fell because of shipping. Next: check his figures.
+```
 
-The "dopamine detox" trend traces to psychologist Cameron Sepah's "dopamine fasting," a cognitive-behavioral technique for compulsive habits that he said was not meant literally. Its useful core is **stimulus control**: change the environment so the trigger is not there, instead of resisting it with willpower. For the chapter, that gives three changes.
+Leroy and Theresa Glomb found that people who wrote a short plan for returning to their work did better on the task that interrupted them. The note lets your mind put the book down, and it tells you where to pick it up again.
 
-- **Remove the trigger.** Turn off notifications that are not urgent, and put the phone in another room. Log out of an app instead of trusting yourself not to open it. This removes the cue, so there are fewer of the 6 checks to begin with. A study by Adrian Ward and colleagues found that a phone on the desk lowered scores on a working-memory test (how much you can hold in mind at once) compared with leaving it in another room. Direct replications have mostly found no effect, and a later review found only a small one, so treat the other room as a sensible default, not a proven effect. It costs almost nothing, and that is the better reason to do it.
-- **Leave a stopping note.** If you must stop partway through, write one line on where you are and what comes next. Research on unfinished goals, by Masicampo and Baumeister, found that making a concrete plan for the goal reduced its intrusion into later tasks. Leroy and Glomb later found a similar benefit for writing a plan to resume. That gives your attention something to put down.
-- **Protect a block.** Decide in advance on a stretch, say 30 to 60 minutes, during which you will not switch. Nothing is special about those numbers. Fewer switches mean less residue to clear.
+For interruptions that aren't urgent, choose when they reach you. Reading messages at 11:00 and 3:00 means coming back twice, not twenty times.
 
-None of this assumes your brain is broken. It is responding in a normal way to an environment that is unusually good at producing unpredictable rewards, so the fix is mostly to change the environment and how you hand off between tasks, rather than to push harder against it.
+## Watch out for
 
-**Rule of thumb.** If you want to hold your attention on something hard, take away the thing that interrupts you, and leave a note before you stop, so you don't need willpower to stay with the task or to return to it.
+- **Relying on willpower.** You have to win every time, and the phone only has to win once. Change the surroundings instead.
+- **"Dopamine detox" claims.** Dopamine is one of the brain's chemical signals, linked to expecting a reward. There's no good evidence that a day without screens resets it. What may help is having fewer triggers around you.
+- **Treating one study as proof.** A well-known experiment found that a phone on the desk lowers test scores, but most direct attempts to repeat it found no effect. Moving the phone is still worth trying, because it costs almost nothing.
+- **Blaming the phone for everything.** Poor sleep, stress and dull or confusing work also hurt focus. If trouble concentrating lasts and affects your life, talk to a doctor.

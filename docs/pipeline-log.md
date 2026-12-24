@@ -391,3 +391,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/engineering-practices/numbers-every-engineer-should-know.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 10. The rule of thumb contradicted the last warning. kinds: inconsistency |  |
 | 2026-12-23 | add-topic src/content/engineering-practices/plan-before-you-build.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 10. Nothing found. |  |
 | 2026-12-23 | add-topic src/content/engineering-practices/software-design-principles.md | 0 | 0/3/0 | 1 | 1 | Compact format, batch 10. No concrete problem in the first section, two terms without an example, three terms in one bullet. kinds: structure, jargon |  |
+| 2026-12-23 | add-topic src/content/engineering-practices/technical-debt-vs-time-to-market.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 11. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/engineering-practices/testing-pyramid.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 11. Bullets led with the terms they teach. kinds: jargon |  |
+| 2026-12-23 | add-topic src/content/focus-and-attention/why-you-cant-focus-anymore.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 11. Nothing found; study claims checked against abstracts. |  |
+| 2026-12-23 | add-topic src/content/coding-agents/keeping-ai-native-docs-from-going-stale.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 11. Nothing found. |  |
