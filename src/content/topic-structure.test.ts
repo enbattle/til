@@ -67,10 +67,7 @@ const PENDING: ReadonlySet<string> = new Set([
   'security/sql-injection',
   'systems-and-infrastructure/backpressure',
   'systems-and-infrastructure/batching-and-asynchronous-writes',
-  'systems-and-infrastructure/cache-invalidation',
   'systems-and-infrastructure/cap-theorem',
-  'systems-and-infrastructure/circuit-breaker',
-  'systems-and-infrastructure/consistent-hashing',
   'systems-and-infrastructure/cqrs',
   'systems-and-infrastructure/database-connection-pooling',
   'systems-and-infrastructure/database-indexing',
@@ -87,7 +84,6 @@ const PENDING: ReadonlySet<string> = new Set([
   'systems-and-infrastructure/rate-limiting',
   'systems-and-infrastructure/self-healing-systems',
   'systems-and-infrastructure/sql-vs-nosql',
-  'systems-and-infrastructure/thundering-herd-problem',
   'systems-and-infrastructure/websockets-vs-sse-vs-long-polling',
   'systems-and-infrastructure/worker-pools',
 ]);
