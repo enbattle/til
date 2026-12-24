@@ -55,17 +55,19 @@ Use `EnterPlanMode`, explore the relevant code yourself, and use
   topic", not "search should work better"). They become Stage 2's tests.
 - A check over content uses the shared `markdownParser()`
   (`src/lib/markdown.mjs`) or inspects the rendered output, not a regex
-  or a second parser.
+  or a second parser. One that has to work out what text
+  means gets its general method in the spec before any list of cases: turn
+  every wording into one form, then test that form (a sum: convert to base
+  units, calculate, compare), not a rule per wording.
 - A guard (a check script, the test lock, a structural test): where the
   inputs that can change its outcome can be listed in full, the spec pins all
-  of them (an allowlist), not a list of known-bad names, which is only as
-  complete as the cases someone thought of. Where they can't (HTML sinks), the
+  of them (an allowlist), not a list of known-bad names. Where they can't (HTML sinks), the
   spec says so and lists the vectors the guard must reject. A guard over source
   code matches parsed syntax, or a plain name the sink can't be reached
   without short of building the name at run time (as `check:raw-html` does,
   `\u` and `\x` escapes decoded, leaving `'inner' + 'HTML'` to review), never a regex over how the code is
   spelled. Its vectors cover each route code can take to the sink, not only
-  spellings. List the ones known at the start. A change that replaces, removes
+  spellings. A change that replaces, removes
   or narrows a guard lists, in the plan the user approves, each reject case
   it drops (from the base's test files) and each class the old guard rejected
   by construction (a parser sees through escapes and comments; a top-level

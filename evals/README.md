@@ -69,19 +69,19 @@ and results.
 **Re-run whenever it matters**, not on a fixed schedule: after any change
 the table below names; `.claude/hooks/nudge-sdlc.js` reminds a session
 about some of them (CLAUDE.md, the skills, the hooks and the process docs it
-names), but not edits to docs such as content.md or verification.md.
+names), but not edits to `docs/content.md`. If no row matches an edit, no eval is needed.
 Drift here is invisible until someone actually checks, so the point of
 running it isn't ceremony — it's catching the case where a documentation
 edit that read fine on its own quietly made the routing rule worse.
 
 Which eval to run depends on what changed:
 
-| You changed                                                                                                                     | Run                                                                                                                                            |
-| ------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CLAUDE.md` or a doc its routing table points to, any `SKILL.md`, `docs/SDLC.md`, `.claude/hooks/`, or added or removed a skill | `skill-routing-eval`                                                                                                                           |
-| The Writing Standard, `docs/content-review.md`, a content skill's Stage 3 checklist, or `docs/NON_NEGOTIABLES.md`               | `content-review-eval`                                                                                                                          |
-| `/feature`'s Stage 4 reviewer or finding-triage instruction, `docs/NON_NEGOTIABLES.md`, or a defect escaped a `/feature` review | `feature-review-eval`                                                                                                                          |
-| Added or widened a `check:*` script, or made lint stricter                                                                      | re-read `evals/feature-review/scenarios.md`: rotate any planted defect a check now catches mechanically, since it no longer tests the reviewer |
+| You changed                                                                                                                                                                                                                                                                 | Run                                                                                                                                            |
+| --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CLAUDE.md`, a `SKILL.md`'s description or its text on when to use it (often Stage 0 or the intro), `docs/SDLC.md`'s "Why a process at all", `docs/content.md`'s "Adding a new section", the routing reminder in `.claude/hooks/nudge-sdlc.js`, or added or removed a skill | `skill-routing-eval`                                                                                                                           |
+| The Writing Standard, `docs/content-review.md`, a content skill's Stage 3 checklist, or `docs/NON_NEGOTIABLES.md`                                                                                                                                                           | `content-review-eval`                                                                                                                          |
+| `/feature`'s Stage 4 reviewer or finding-triage instruction, `docs/NON_NEGOTIABLES.md`, or a defect escaped a `/feature` review                                                                                                                                             | `feature-review-eval`                                                                                                                          |
+| Added or widened a `check:*` script, or made lint stricter                                                                                                                                                                                                                  | re-read `evals/feature-review/scenarios.md`: rotate any planted defect a check now catches mechanically, since it no longer tests the reviewer |
 
 ## Running any eval
 

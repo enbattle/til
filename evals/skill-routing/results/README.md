@@ -68,14 +68,16 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-12-23 | Subagents only for tests, reviews and evals: /feature, add-topic, add-case-study, content-audit SKILLs, SDLC.md, content-review.md, CLAUDE.md                              | 3    | 0    | 0         | SR-01, 02, 05.                                               |
 | 2026-12-23 | Catalog rewrite finished: add-topic and content-audit lose their `PENDING` steps                                                                                           | 4    | 0    | 0         | SR-02, 04, 06, 11; bodies only, descriptions unchanged.      |
 | 2026-12-24 | Unit rule for sums: docs/content.md, docs/case-studies.md, docs/writing-standard.md, docs/verification.md; `check:sums` pointers in add-topic, add-case-study and /feature | 2    | 0    | 0         | SR-02, 15; descriptions unchanged.                           |
+| 2026-12-24 | arithmetic-check retro: skill-routing-eval's description names its narrower trigger                                                                                        | 3    | 0    | 0         | SR-10, 12, 14.                                               |
 
-## Latest run: 2026-12-24, the unit rule for sums
+## Latest run: 2026-12-24, the narrower trigger for this eval
 
-**Trigger.** Four docs that CLAUDE.md's table points to gained a sentence on writing sums. After the run, the docs audit added a pointer to `check:sums` in the bodies of add-topic, add-case-study and /feature. No skill's description changed, so it wasn't repeated.
+**Trigger.** skill-routing-eval's description now says to run it after editing a SKILL.md's description or scope, not any edit to one. `evals/README.md`'s table has the full list.
 
-**Scope.** The scenarios whose expected skill drafts pages under those docs.
+**Scope.** The scenarios that expect this skill or guard against it.
 
-| ID    | Routing decision | One-line reasoning                               | Grade |
-| ----- | ---------------- | ------------------------------------------------ | ----- |
-| SR-02 | add-topic        | A new topic in an existing section, no app code. | PASS  |
-| SR-15 | add-case-study   | A new "design X" write-up with its D2 diagram.   | PASS  |
+| ID    | Routing decision    | One-line reasoning                                         | Grade |
+| ----- | ------------------- | ---------------------------------------------------------- | ----- |
+| SR-10 | skill-routing-eval  | The user asks to run exactly this eval.                    | PASS  |
+| SR-12 | content-review-eval | Whether a review catches a planted violation, not routing. | PASS  |
+| SR-14 | feature-review-eval | Whether /feature's reviewer catches defects in a diff.     | PASS  |
