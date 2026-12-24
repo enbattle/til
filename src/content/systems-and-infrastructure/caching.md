@@ -15,7 +15,7 @@ How much the cache helps depends on the share of lookups that hit, its **hit rat
 A cache can sit in several places. The closer it is to the user, the more work it saves, but the harder it is to correct:
 
 - **In the browser.** No network request at all, but you can't reliably delete a copy from it.
-- **On servers near the user** (a [CDN](/computing-fundamentals/load-balancers-and-cdns)). Good for responses that are the same for everyone.
+- **On servers in many cities, near the user** (a **CDN**, or content delivery network). Good for responses that are the same for everyone, such as images.
 - **Beside your application**, in a shared store such as Redis. Good for data many requests reuse.
 
 **Rule of thumb.** Cache what is read often and changes rarely, as close to the user as the data allows, and judge the cache by its hit rate.

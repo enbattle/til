@@ -56,7 +56,7 @@ That's about 646,000 GPUs, and decode is 8 of the 8.075 seconds. Each decode ste
 
 ![Architecture of the chat service. Browsers and apps connect to a load balancer over HTTPS with streamed replies, and the load balancer passes them to chat servers. Chat servers send turns, history and token counts to the conversation store, reserve tokens in the quota store, and send generate requests to inference routers. Routers place requests on GPU replicas by conversation, and replicas send load reports back to the routers. The conversation store passes token counts to the usage relay, which sends actual counts and refunds to the quota store.](/diagrams/llm-chat-serving/architecture.svg)
 
-Follow "What causes the seasons?". A **load balancer**, which spreads requests across servers ([load balancers](/computing-fundamentals/load-balancers-and-cdns)), hands the browser's request to a chat server. The chat server writes the turn to the **conversation store**, the database of every chat, and builds the prompt from the stored history.
+Follow "What causes the seasons?". A **load balancer**, which spreads requests across servers ([load balancers](/systems-and-infrastructure/forward-vs-reverse-proxy)), hands the browser's request to a chat server. The chat server writes the turn to the **conversation store**, the database of every chat, and builds the prompt from the stored history.
 
 It then reserves tokens in the **quota store**, which counts each plan's use against its limit, and asks an **inference router** to generate. The router picks a replica and passes the tokens it writes back to the chat server, which holds them in memory and relays them to the browser. Replicas send the routers load reports, so the router knows which are busy.
 

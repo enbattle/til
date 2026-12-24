@@ -55,7 +55,7 @@ Each request stands alone, though, so how does the shop know whose basket you me
 
 ## Statelessness and cookies
 
-The server sees each request on its own. This property is **stateless**, and it is deliberate: with session data in a store every server shares, any server can answer any request, so you can add machines behind a [load balancer](/computing-fundamentals/load-balancers-and-cdns) freely.
+The server sees each request on its own. This property is **stateless**, and it is deliberate: with session data in a store every server shares, any server can answer any request, so you can add machines behind a [load balancer](/systems-and-infrastructure/forward-vs-reverse-proxy) freely.
 
 State comes back through **cookies**. When you log in, the response includes a `Set-Cookie` header with a session ID. The browser stores it and sends it back as a `Cookie` header on later requests, so the server can look the ID up and find your basket. But a cookie is just a header, and on plain HTTP anyone on the café's Wi-Fi can read it and borrow your session.
 

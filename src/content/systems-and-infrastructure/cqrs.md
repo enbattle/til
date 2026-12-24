@@ -52,7 +52,7 @@ No, though they are often mentioned together. **Event sourcing** stores the log 
 
 ## When is it worth it?
 
-Be skeptical before adopting it. For a typical create-read-update-delete application, a single model works fine. If reads are slow, try cheaper things first. A [database index](/systems-and-infrastructure/database-indexing) may fix the slow query. [Read replicas](/systems-and-infrastructure/read-replicas) keep the same schema but spread the read load, and [scaling reads vs. scaling writes](/systems-and-infrastructure/scaling-reads-vs-scaling-writes) shows how to tell which side is the bottleneck.
+Be skeptical before adopting it. For a typical create-read-update-delete application, a single model works fine. If reads are slow, try cheaper things first. A [database index](/systems-and-infrastructure/database-indexing) may fix the slow query. [Read replicas](/systems-and-infrastructure/read-replicas) keep the same schema but spread the read load, and help only if reads, not writes, are the bottleneck.
 
 CQRS earns its cost when the read shape and the write shape have diverged, as with our order history page, or when read traffic so dwarfs writes that the read side should be stored and scaled on its own.
 

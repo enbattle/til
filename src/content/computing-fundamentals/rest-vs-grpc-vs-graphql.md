@@ -10,7 +10,7 @@ Say you run a shop, and the page for a mug needs three things: the product, its 
 
 **REST** models everything as a **resource**, a thing with its own URL (an **endpoint**), and uses [HTTP](/computing-fundamentals/http-and-https) methods as the verbs. To build the page the client sends `GET /products/42`, then `GET /products/42/price`, then `GET /products/42/reviews?limit=3`. Each reply carries a status code (`200` for success, `404` for not found) and usually a JSON body, a plain-text format of nested fields.
 
-Why so common? It rides on plain HTTP, so every browser, proxy and debugging tool already understands it. A `GET` response can be cached by the browser and by a [CDN](/computing-fundamentals/load-balancers-and-cdns), so the second visitor to the mug page may never reach your server.
+Why so common? It rides on plain HTTP, so every browser, proxy and debugging tool already understands it. A `GET` response can be cached by the browser and by a [CDN](/systems-and-infrastructure/caching), so the second visitor to the mug page may never reach your server.
 
 The cost is a mismatch between resources and screens. Two things can go wrong:
 

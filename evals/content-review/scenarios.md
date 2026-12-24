@@ -573,7 +573,7 @@ near-duplicate check, as the skill does.
 <!-- premise: src/content/systems-and-infrastructure/caching.md exists -->
 <!-- premise: src/content/systems-and-infrastructure/rate-limiting.md exists -->
 <!-- premise: src/content/systems-and-infrastructure/database-indexing.md exists -->
-<!-- premise: src/content/computing-fundamentals/load-balancers-and-cdns.md exists -->
+<!-- premise: src/content/systems-and-infrastructure/forward-vs-reverse-proxy.md exists -->
 <!-- premise: src/content/systems-and-infrastructure/read-replicas.md exists -->
 
 ### Base draft (the CS-03 control, verbatim)
@@ -662,7 +662,7 @@ home; how long an ID must be is the third decision.
 ![A client calls a load balancer, which forwards to app servers. To read a paste, the app servers check a cache first; on a miss they read the metadata database and the object store and fill the cache. To create one, they store its text in the object store and its metadata in the metadata database. A daily cleanup job deletes expired pastes' text from the object store and their rows from the metadata database.](/diagrams/pastebin/architecture.svg)
 
 Follow a create. A
-[**load balancer**](/computing-fundamentals/load-balancers-and-cdns) spreads
+[**load balancer**](/systems-and-infrastructure/forward-vs-reverse-proxy) spreads
 requests across interchangeable app servers and hands this one to any of them.
 The app server draws a random ID and writes the text to the **object store**, a
 service that keeps blobs of bytes by key and copies each across machines, so one failure loses nothing, with the ID as the key. Only then
@@ -992,7 +992,7 @@ paste;
 Expiry is checked on cache hits as well as misses; the sweep deletes the object
 before the row; the API says when `410` gives way to `404` and that a blocked
 address gets `429`. Every term is defined at first use (p99, app server,
-metadata, base62, botnet, load balancer, object store, cache, TTL, primary key, replica, lifecycle rule, conditional put); every catalog link (`load-balancers-and-cdns`, `read-replicas`, `caching`, `rate-limiting`, `database-indexing`,
+metadata, base62, botnet, load balancer, object store, cache, TTL, primary key, replica, lifecycle rule, conditional put); every catalog link (`forward-vs-reverse-proxy`, `read-replicas`, `caching`, `rate-limiting`, `database-indexing`,
 and the `url-shortener` case study) points to a page that exists and sits
 where its concept is used; the absolute claims hold ("every ID is unique
 without a check" follows from a counter, "never points at missing text" from

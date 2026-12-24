@@ -32,7 +32,8 @@ const row = (title: string, path: string, label: string) => ({ title, path, labe
 // a topic and a case study at once, or is the exact title of one kind. A
 // content change that moves these results is a reason to re-record them, not
 // to change search; "hash" was re-recorded on 2026-10-14 when Virtual Memory
-// was split out of CPU Caches.
+// was split out of CPU Caches, and on
+// 2026-12-23 when Workflow Engines merged into Sagas and Workflow Engines.
 const RECORDED: [string, ReturnType<typeof row>[]][] = [
   [
     'prompt engineering',
@@ -99,6 +100,11 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Systems and Infrastructure',
       ),
       row(
+        'Sagas and Workflow Engines',
+        '/systems-and-infrastructure/saga-pattern',
+        'Systems and Infrastructure',
+      ),
+      row(
         'Virtual Memory',
         '/computing-fundamentals/virtual-memory',
         'Computing Fundamentals',
@@ -107,11 +113,6 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Git Rebase vs. Merge',
         '/engineering-practices/git-rebase-vs-merge',
         'Engineering Practices',
-      ),
-      row(
-        'Workflow Engines and Durable Execution',
-        '/systems-and-infrastructure/workflow-engines',
-        'Systems and Infrastructure',
       ),
       row(
         'Design a Ticket Booking System (like Ticketmaster)',

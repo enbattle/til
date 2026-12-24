@@ -89,7 +89,6 @@ const PENDING: ReadonlySet<string> = new Set([
   'computing-fundamentals/encoding-hashing-and-encryption',
   'computing-fundamentals/http-and-https',
   'computing-fundamentals/ip-tcp-udp-and-dns',
-  'computing-fundamentals/load-balancers-and-cdns',
   'computing-fundamentals/processes-threads-and-async',
   'computing-fundamentals/rest-vs-grpc-vs-graphql',
   'computing-fundamentals/stack-heap-and-garbage-collection',
@@ -119,7 +118,6 @@ const PENDING: ReadonlySet<string> = new Set([
   'systems-and-infrastructure/database-indexing',
   'systems-and-infrastructure/distributed-locks',
   'systems-and-infrastructure/exponential-backoff',
-  'systems-and-infrastructure/forward-vs-reverse-proxy',
   'systems-and-infrastructure/idempotency',
   'systems-and-infrastructure/latency-vs-throughput',
   'systems-and-infrastructure/message-queues',
@@ -129,15 +127,11 @@ const PENDING: ReadonlySet<string> = new Set([
   'systems-and-infrastructure/outbox-pattern',
   'systems-and-infrastructure/partitioning-vs-sharding',
   'systems-and-infrastructure/rate-limiting',
-  'systems-and-infrastructure/read-replicas',
-  'systems-and-infrastructure/saga-pattern',
-  'systems-and-infrastructure/scaling-reads-vs-scaling-writes',
   'systems-and-infrastructure/self-healing-systems',
   'systems-and-infrastructure/sql-vs-nosql',
   'systems-and-infrastructure/thundering-herd-problem',
   'systems-and-infrastructure/websockets-vs-sse-vs-long-polling',
   'systems-and-infrastructure/worker-pools',
-  'systems-and-infrastructure/workflow-engines',
 ]);
 
 interface TopicSource {
