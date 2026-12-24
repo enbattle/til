@@ -20,6 +20,8 @@ export const REDIRECTS: Readonly<Record<string, string>> = {
   'security/session-vs-token-auth': 'security/jwt',
   'systems-and-infrastructure/dead-letter-queue':
     'systems-and-infrastructure/message-queues',
+  'systems-and-infrastructure/optimistic-vs-pessimistic-locking':
+    'systems-and-infrastructure/race-conditions',
 };
 
 /** The current path (`/section/slug`) for an old one, if it was redirected. */

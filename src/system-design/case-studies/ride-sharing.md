@@ -93,7 +93,7 @@ drivers  (sharded by driver_id)  driver_id, state, offer_id, offer_expires, trip
 
 The quote is **signed** with a key only the trip service holds, so it can check the price later without storing it. The app invents `trip_id` and reuses it on a retry, an [idempotency key](/systems-and-infrastructure/idempotency): a timeout can't book two trips.
 
-A trip and its driver usually sit on different shards, so every write that matters is a **conditional write** ([optimistic locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking)) on one row: "change this only if it still says what I expect."
+A trip and its driver usually sit on different shards, so every write that matters is a **conditional write** ([optimistic locking](/systems-and-infrastructure/race-conditions)) on one row: "change this only if it still says what I expect."
 
 Both rows are small state machines, so look at the states before the steps. A trip is `requested` (no driver yet), `matched` (a driver accepted), `arriving` (the driver is heading to the pickup), `in_progress` (Rita is in the car) and `completed`. It becomes `cancelled` if either side cancels before `in_progress`. A driver's row is in one of four states:
 

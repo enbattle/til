@@ -147,7 +147,7 @@ The cost is 10 million held connections to run, the 125 servers above.
 
 The simplest rule is that the last writer wins. Your laptop, offline on a plane, edits `inventory.db` from version 7; the desktop commits version 8 first. When the laptop reconnects and its save wins, version 8 is replaced and one edit survives only in history, with no one told. With two devices per user and offline edits a requirement, that will happen.
 
-So the laptop's commit says `base_version: 7`, and the server applies a commit only if that is still current, checked in the transaction ([optimistic locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking)), since an offline device can't hold a lock. The loser gets `409`, and the client commits its chunks as a new file, `inventory (conflicted copy, laptop-a).db`, then downloads version 8.
+So the laptop's commit says `base_version: 7`, and the server applies a commit only if that is still current, checked in the transaction ([optimistic locking](/systems-and-infrastructure/race-conditions)), since an offline device can't hold a lock. The loser gets `409`, and the client commits its chunks as a new file, `inventory (conflicted copy, laptop-a).db`, then downloads version 8.
 
 The cost is a second file the user must reconcile by hand. Merging the edits, as git does, would spare them that, and it works for text. But the service sees bytes, not formats, and merging byte ranges of a database can corrupt it.
 

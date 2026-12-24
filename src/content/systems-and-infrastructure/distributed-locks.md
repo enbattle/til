@@ -4,7 +4,7 @@ summary: A lock that works across machines can still be held by two workers at o
 date: 2026-09-15
 ---
 
-Suppose your billing service runs on three machines, and a customer's refund for invoice 42 must be issued once. A [race condition](/systems-and-infrastructure/race-conditions) is waiting here: if two machines both see the refund as unissued, both send it. Inside one process you would put a mutex around the check and the refund. A mutex lives in one process's memory, though, and these three machines share none. You need a **distributed lock**: a lock kept somewhere all three can reach, so that at most one of them is working on invoice 42 at a time. It is [pessimistic locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking) for the case where the workers don't share a database transaction.
+Suppose your billing service runs on three machines, and a customer's refund for invoice 42 must be issued once. A [race condition](/systems-and-infrastructure/race-conditions) is waiting here: if two machines both see the refund as unissued, both send it. Inside one process you would put a mutex around the check and the refund. A mutex lives in one process's memory, though, and these three machines share none. You need a **distributed lock**: a lock kept somewhere all three can reach, so that at most one of them is working on invoice 42 at a time. It is [pessimistic locking](/systems-and-infrastructure/race-conditions) for the case where the workers don't share a database transaction.
 
 ## Taking the lock
 

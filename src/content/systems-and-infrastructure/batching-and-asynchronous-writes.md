@@ -25,7 +25,7 @@ What does that cost you? A view can no longer go out the moment it arrives. Some
 
 Who is waiting on that latency? With batching alone, the web server holds the reader's request open until the batch commits. But the reader doesn't care whether the view was recorded. So you can go a step further. **Asynchronous writes** separate accepting a write from applying it: the server answers as soon as the view is stored in a [queue](/systems-and-infrastructure/message-queues) (a buffer of pending work), and a background **consumer**, a process that reads from the queue, writes it to the database later.
 
-Batching pairs well with this, because the consumer can pull hundreds of queued views at once. It can also combine them. If you also keep a per-article view counter, the consumer can fold a batch's 150 views of article 7 into one `UPDATE ... SET views = views + 150`, which sidesteps the contention on a hot row (one row that many writers all try to update at once) described in [Optimistic vs. Pessimistic Locking](/systems-and-infrastructure/optimistic-vs-pessimistic-locking).
+Batching pairs well with this, because the consumer can pull hundreds of queued views at once. It can also combine them. If you also keep a per-article view counter, the consumer can fold a batch's 150 views of article 7 into one `UPDATE ... SET views = views + 150`, which sidesteps the contention on a hot row (one row that many writers all try to update at once) described in [Race Conditions and Locking](/systems-and-infrastructure/race-conditions).
 
 Replying before the write is applied changes what "success" means. Four consequences follow, and the first two apply only to asynchronous writes, since plain batching replies after the batch commits.
 
