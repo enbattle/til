@@ -70,6 +70,6 @@ Finally, cap the loop, at two rounds say. Past the cap, only High findings justi
 
 None of this is new. Bug trackers separate severity (how bad) from priority (how soon), and "won't fix" is a normal resolution. The [testing pyramid](/engineering-practices/testing-pyramid) says to test a behavior once, at the lowest layer that proves it. What AI review changes is volume: an agent can produce a dozen plausible findings, and a fix for each, in minutes.
 
-[Documentation vs. Skill vs. Hook](/coding-agents/documentation-vs-skill-vs-hook) covers where the triage rule should live. To check that a reviewer still catches what it should, use [evals](/ai-and-ml/what-are-evals): a planted defect it must find, and a clean control it must not invent findings for.
+[Instructions for Coding Agents](/coding-agents/context-is-a-budget) covers where the triage rule should live. To check that a reviewer still catches what it should, use [evals](/ai-and-ml/what-are-evals): a planted defect it must find, and a clean control it must not invent findings for.
 
 **Rule of thumb.** Let the reviewer find everything, but make a finding earn its fix: name a trigger a real input or edit could hit, weigh impact as well as likelihood, and write down what you decline so it isn't argued again.

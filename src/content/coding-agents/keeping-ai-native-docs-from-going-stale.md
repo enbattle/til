@@ -14,7 +14,7 @@ The agent runs `make test`, gets an error, and either improvises or reports succ
 
 Ordinary docs describe the code, so a wrong line confuses a reader. An agent's instructions are part of how the work gets done, so a wrong line steers the work. From the inside, "do what the instructions say" and "do the right thing" look identical, which is why a stale line produces confident wrong work.
 
-The instructions file is one of three places such steering lives. The other two are named procedures the agent can be told to run (skills), and automated triggers that fire on certain actions (hooks). [Documentation vs. Skill vs. Hook](/coding-agents/documentation-vs-skill-vs-hook) covers which belongs where. All three change whenever the process changes.
+The instructions file is one of three places such steering lives. The other two are named procedures the agent can be told to run (skills), and automated triggers that fire on certain actions (hooks). [Instructions for Coding Agents](/coding-agents/context-is-a-budget) covers which belongs where. All three change whenever the process changes.
 
 ## Why "update the docs when you change something" isn't enough
 
@@ -56,6 +56,6 @@ Occasionally read every doc and compare each claim against the current repositor
 
 Back to the stale `make test` line. With a single source, it never existed. Without one, the test catches it the day the build config changes, the reminder catches it at commit time, the reviewer catches it when the change is proposed for merging, and the sweep catches it eventually. Each layer sees a different slice of the problem, and a line slips through only if every layer misses it.
 
-So none of this makes documentation correct forever. What changes is how long a stale line survives: from "until someone trips over it, perhaps never" to "until the next related change or the next sweep." Each layer also costs something to run and maintain, so add them in the order above and stop when the gap is short enough that it stops mattering. The same logic favors small instructions: [Context Budget for an AI Coding Harness](/coding-agents/context-is-a-budget) explains why fewer, shorter instructions are also fewer places to go stale.
+So none of this makes documentation correct forever. What changes is how long a stale line survives: from "until someone trips over it, perhaps never" to "until the next related change or the next sweep." Each layer also costs something to run and maintain, so add them in the order above and stop when the gap is short enough that it stops mattering. The same logic favors small instructions: [Instructions for Coding Agents](/coding-agents/context-is-a-budget) explains why fewer, shorter instructions are also fewer places to go stale.
 
 **Rule of thumb.** Store each fact in one place, test what a program can check, have someone other than the author read the rest, and sweep the whole repo on a schedule for what slipped through.

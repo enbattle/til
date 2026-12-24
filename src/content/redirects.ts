@@ -10,11 +10,12 @@
  */
 export const REDIRECTS: Readonly<Record<string, string>> = {
   'ai-and-ml/context-is-a-budget': 'coding-agents/context-is-a-budget',
-  'ai-and-ml/documentation-vs-skill-vs-hook':
-    'coding-agents/documentation-vs-skill-vs-hook',
+  'ai-and-ml/documentation-vs-skill-vs-hook': 'coding-agents/context-is-a-budget',
   'ai-and-ml/keeping-ai-native-docs-from-going-stale':
     'coding-agents/keeping-ai-native-docs-from-going-stale',
+  'ai-and-ml/tool-use-function-calling': 'ai-and-ml/what-are-ai-agents',
   'ai-and-ml/triaging-ai-code-review': 'coding-agents/triaging-ai-code-review',
+  'coding-agents/documentation-vs-skill-vs-hook': 'coding-agents/context-is-a-budget',
   'computing-fundamentals/cpu-caches-and-virtual-memory':
     'computing-fundamentals/cpu-caches',
   'computing-fundamentals/load-balancers-and-cdns':
