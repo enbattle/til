@@ -62,13 +62,9 @@ const PENDING_WORD_BUDGET = 1000;
  * a new topic to it.
  */
 const PENDING: ReadonlySet<string> = new Set([
-  'coding-agents/triaging-ai-code-review',
-  'security/csrf',
   'security/jwt',
   'security/oauth-oidc',
-  'security/same-origin-policy-and-cors',
   'security/sql-injection',
-  'security/xss',
   'systems-and-infrastructure/backpressure',
   'systems-and-infrastructure/batching-and-asynchronous-writes',
   'systems-and-infrastructure/cache-invalidation',

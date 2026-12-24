@@ -395,3 +395,7 @@ Columns (`npm run check:pipeline-log`, part of `verify`, checks the format):
 | 2026-12-23 | add-topic src/content/engineering-practices/testing-pyramid.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 11. Bullets led with the terms they teach. kinds: jargon |  |
 | 2026-12-23 | add-topic src/content/focus-and-attention/why-you-cant-focus-anymore.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 11. Nothing found; study claims checked against abstracts. |  |
 | 2026-12-23 | add-topic src/content/coding-agents/keeping-ai-native-docs-from-going-stale.md | 0 | 0/0/0 | 0 | 1 | Compact format, batch 11. Nothing found. |  |
+| 2026-12-23 | add-topic src/content/coding-agents/triaging-ai-code-review.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 12. The opening fixed a finding its own table rejects, a fault this page had in an earlier rewrite too. kinds: inconsistency |  |
+| 2026-12-23 | add-topic src/content/security/csrf.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 12. The reason given for the token did not cover the same-site gap; SameSite used without a gloss. kinds: wrong-claim, jargon |  |
+| 2026-12-23 | add-topic src/content/security/xss.md | 0 | 0/1/0 | 1 | 1 | Compact format, batch 12. A cut left the sanitizer filtering tags only, not attributes. kinds: compression |  |
+| 2026-12-23 | add-topic src/content/security/same-origin-policy-and-cors.md | 0 | 0/2/0 | 1 | 1 | Compact format, batch 12. A cut hid that the header holds one origin; the rule of thumb excluded the public-data example. kinds: compression, inconsistency |  |

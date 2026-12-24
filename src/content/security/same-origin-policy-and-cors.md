@@ -1,72 +1,56 @@
 ---
 title: Same-Origin Policy and CORS
-summary: Browsers let a page send requests to other sites but hide the responses unless the other site opts in with CORS headers, and that rule governs who may read a response, never who may send a request.
+summary: Browsers let a page send requests to other addresses but hide the answers, unless the other server says that page may read them.
 date: 2026-10-14
 ---
 
-You're building a small dashboard. Its frontend is served from `https://app.shop.com` and loads orders from an API at `https://api.shop.com`. You write `fetch("https://api.shop.com/orders")`, the request goes out, the API answers with the orders, and the browser console says the request was blocked. The server worked. What blocked it?
+## The essentials
 
-This page covers what an origin is, what the browser's rule about origins blocks and what it lets through, the response headers that open it up, and the extra request the browser sends first for anything non-trivial.
+Your dashboard at `https://app.shop.com` loads orders from `https://api.shop.com`. The server receives the request and answers, but the browser reports an error and your code gets nothing.
 
-## What counts as the same place
+The browser did that on purpose. An address's scheme, host and port together make up its **origin**, and JavaScript from one origin can't read responses from another. This is the **same-origin policy**. Without it, a page you opened could read your email in the background, using your login.
 
-An **origin** is a scheme, host and port together. Each of these is a different origin from the dashboard's `https://app.shop.com`:
+But sometimes you want to allow it. The server can add a header that names the origin that may read its answers. That's **CORS** (cross-origin resource sharing).
 
-```
-https://api.shop.com       (different host)
-http://app.shop.com        (different scheme)
-https://app.shop.com:8443  (different port)
-```
+**Rule of thumb.** Fix a CORS error on the server that sends the answer, by naming the origin you trust, or `*` if the data is public. And remember that CORS is about who may read a response. Don't rely on it to stop requests from being sent.
 
-So your dashboard and your API are different origins, even though one team runs both. The browser has a rule about that.
+## A simple example
 
-## What the browser blocks, and what it doesn't
+The API adds one header to its answers:
 
-The **same-origin policy** says a page's JavaScript can't read responses from another origin. It does not stop the page from sending the request. The browser still sends it, then hides the answer from the script. Whether the user's cookies go along depends on the kind of request, covered below.
-
-That is why the dashboard's `fetch` reaches the API and still fails: the request went out, and the response was withheld. The policy also doesn't stop a page from embedding another origin's images, scripts or iframes, or from submitting a form to it. It stops reading.
-
-The policy is what keeps a page on `evil.com` from reading your account data off `shop.com`. It is also in the way of your own dashboard. How does the API say "my own frontend may read this"?
-
-## CORS: the server opts in to being read
-
-**Cross-origin resource sharing** (CORS) is how a server lifts the restriction for chosen origins. It answers with a header:
-
-```
+```text
 Access-Control-Allow-Origin: https://app.shop.com
 ```
 
-The browser compares that to the page's origin and only then lets the script read the response. The dashboard works once the API sends it.
+The browser compares it with the page's own origin. They match, so your code gets the orders. A page on any other origin still gets nothing.
 
-The header names one origin, or `*` for any. A wildcard is fine for public data such as a published price list, but not for responses that depend on who is asking.
+These all count as different origins from `https://app.shop.com`:
 
-That covers reading with a plain GET. What about a request that changes something?
-
-## Preflight: asking before sending
-
-A **simple request** (a GET, HEAD or form-style POST with no custom headers) is just sent, and the browser checks the header on the way back. That matches what a plain HTML form could always do.
-
-Anything else, such as a `PUT`, an `Authorization` header or a JSON body, is something a page could never send cross-origin before CORS existed. So the browser first sends a **preflight**: an `OPTIONS` request asking whether the server accepts this method and these headers from this origin.
-
+```text
+https://api.shop.com        different host
+http://app.shop.com         different scheme
+https://app.shop.com:8443   different port
 ```
+
+For public data, such as a price list, the header can be `*`, meaning anyone.
+
+## A harder example
+
+Now the dashboard changes an order with a `PUT`, and it fails again. The browser's network log shows a request you never wrote:
+
+```text
 OPTIONS /orders/17
 Origin: https://app.shop.com
 Access-Control-Request-Method: PUT
-Access-Control-Request-Headers: content-type
 ```
 
-The server answers with `Access-Control-Allow-Origin`, `Access-Control-Allow-Methods` and `Access-Control-Allow-Headers`. Only if they cover the request does the real `PUT` go out. If the preflight is refused, the real request is never sent.
+For anything beyond what a plain HTML form could send, the browser asks permission first. This is a **preflight**. The server has to answer that it accepts `PUT` from this origin, and only then does the real request go out.
 
-So far the dashboard has called the API without logging in. What changes when the API uses a session cookie?
+Then you add login cookies, and it fails once more. Cookies need permission from both sides. Your code has to ask for them with `credentials: "include"`, and the server has to send `Access-Control-Allow-Credentials: true`. In that case `*` isn't accepted. The server must name the origin.
 
-## Requests that carry cookies
+## Watch out for
 
-By default a cross-origin `fetch` sends no cookies. The frontend must ask (`fetch(url, { credentials: "include" })`), and the server must reply with `Access-Control-Allow-Credentials: true` and a specific origin. A wildcard `Access-Control-Allow-Origin: *` is refused when credentials are involved.
-
-A tempting shortcut is to copy whatever `Origin` the request carried into the allow header. With credentials on, that lets any site, `evil.com` included, read a logged-in user's responses, which is the wildcard's refusal undone.
-
-## What CORS does not do
-
-CORS controls who may **read** a response, not who may **send** a request. A simple request is sent whatever the server's CORS answer says, and the browser only withholds the response. If it is a form submission, or a `fetch` with `credentials: "include"`, it carries the user's cookie whenever the cookie's SameSite setting allows. A JSON `fetch` from another site would fail its preflight, but a form can send a `text/plain` body with no preflight, so a missing CORS header doesn't protect a state-changing endpoint. That gap is the subject of [CSRF](/security/csrf).
-
-**Rule of thumb.** The same-origin policy hides responses, not requests, and CORS headers are the server's list of origins allowed to read them: name specific origins for anything user-specific, use `*` only for public data, and never treat CORS as the thing that decides who may send a request.
+- **Copying back whatever origin asks.** It makes the error go away. But together with cookies, it can let any website read your users' data. The header holds only one origin, so to trust several, compare the request's `Origin` with a fixed list and send it back only if it's there.
+- **Relying on CORS to block changes.** A plain form on another site is sent with no preflight. Protect actions against [CSRF](/security/csrf), where another site sends requests as your user.
+- **Treating it as access control.** Only browsers apply these rules. A script or `curl` ignores them, so the API still has to check who is calling.
+- **Debugging the wrong thing.** An API that crashes often sends its error without the CORS header, so the browser shows a CORS error. Check the server's own log.
