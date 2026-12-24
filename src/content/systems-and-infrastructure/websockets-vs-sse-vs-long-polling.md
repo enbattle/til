@@ -1,52 +1,56 @@
 ---
 title: WebSockets vs. Server-Sent Events vs. Long Polling
-summary: Three ways to push updates to a browser without it asking each time, what each one costs, and which to reach for first.
+summary: Three ways for a server to send news to a browser without being asked each time, and which one fits depends on who does the talking.
 date: 2026-09-21
 ---
 
-Say you are building a team chat app. When a colleague sends you a message, your browser should show it within a second. But HTTP is built around a client asking and a server answering, and a server has no way to start a conversation by itself. So how does the message reach you?
+## The essentials
 
-The obvious answer is **polling**: your browser asks "anything new?" every few seconds. It works, but most answers are "no," each question costs a full request, and a message can arrive up to one interval late. Three techniques do better.
+Your shop's order page should change to "shipped" the moment it happens. But on the web, the browser asks and the server answers. The server can't start.
 
-## Long polling: hold the question open
+The browser could ask every few seconds, but nearly every answer is "nothing new". Three methods do better:
 
-In **long polling**, your browser sends an ordinary request and the server does not answer right away. It holds the request open until a message arrives or a timeout passes (often 30 seconds or so), then responds. The browser immediately asks again.
+- **Long polling.** The browser asks, and the server holds the question open until there's news. Then the browser asks again.
+- **Server-sent events (SSE).** The browser asks once, and the server keeps adding to its answer for as long as the page is open.
+- **WebSockets.** The connection is switched to a two-way line, on which either side can send at any time.
 
-```js
-async function poll(cursor) {
-  const res = await fetch(`/messages?after=${cursor}`);
-  const { messages, next } = await res.json();
-  show(messages);
-  poll(next); // ask again as soon as we get an answer
-}
+**Rule of thumb.** If only the server has news, use SSE. If both sides send often, use WebSockets. Keep long polling for networks that block the others. Whichever you use, plan for the connection to drop.
+
+## A simple example
+
+With 10,000 people watching their order pages, simply asking every 2 seconds costs:
+
+```text
+10,000 ÷ 2 = 5,000 requests a second, nearly all answered "nothing new"
 ```
 
-It needs nothing beyond plain HTTP, so it works through nearly any proxy and client. The cost: every response ends one request and starts another, each carrying full HTTP headers. And there is a gap between one request ending and the next starting, during which a message could slip by. That is why the client sends a **cursor** (`after=...`, the position of the last message it saw), and the server must be able to find everything after it.
+News flows one way here, so SSE fits:
 
-## Server-sent events: a one-way stream
+```js
+const events = new EventSource('/orders/42/events');
+events.addEventListener('status', (e) => showStatus(e.data));
+```
 
-With **server-sent events** (SSE), the browser makes one HTTP request and the server never finishes the response. It keeps writing small text messages down that connection as events happen. The browser's `EventSource` API handles the details and reconnects automatically if the connection drops. Each message can carry an `id`, and on reconnect the browser sends the last one it saw in a `Last-Event-ID` header, so the server can resume where it left off. That is the cursor again, built in.
+Now the server sends only when something changes. If the connection drops, the browser reconnects by itself. If your server gives each event an ID, the browser also sends back the last one it saw, so your server can look up what was missed and send it.
 
-The limits are direction and format. Data flows only from server to client, and messages are text. `EventSource` also can't set custom headers, which complicates token-based authentication, although cookies work.
+If the customer cancels the order, that goes out as an ordinary request.
 
-## WebSockets: a two-way channel
+## A harder example
 
-A **WebSocket** starts as an HTTP request asking to be upgraded. If the server agrees (status `101 Switching Protocols`), the same underlying connection stops speaking HTTP and becomes a persistent channel where either side can send a message at any time, text or binary, with little per-message overhead. The price is that you get less for free: the browser API does not reconnect for you, so reconnecting and catching up on missed messages are yours to write.
+Next you add chat with the support team. Messages go both ways, and "typing…" should appear at once. You could send each of those as a separate request beside the SSE stream, but a two-way line is a better fit. Here the choice flips to WebSockets.
 
-## Which one for the chat app?
+You also take on work that the browser did for you with SSE. When a phone loses its signal for a minute, your code has to notice, reconnect and say where it left off:
 
-Decide by direction of traffic. The conversation sends messages both ways, shows typing indicators from others, and needs low latency, so a WebSocket carrying both directions earns its extra work, and once a tab holds one, the unread badge and notifications ride on it too rather than on a second stream. A page that only displays updates, such as a notifications view or a status page, is where SSE fits: traffic flows from server to browser only, it is plain HTTP and reconnects itself, and anything the user does goes back as an ordinary request. Long polling is the fallback when the network blocks the other two, or when updates are rare enough that a held request is plenty.
+```text
+browser   "I'm back. The last message I have is 118."
+server    sends 119, 120 and 121
+```
 
-## What they cost at scale
+And you now run several servers. The customer is connected to server A and the support agent to server B, so a message that arrives at A has to be passed to B. This usually goes through a shared messaging service that all the servers listen to.
 
-Every connected user is an open connection held by some server, so memory and file descriptors (the operating system's handles on open connections) are often the first limit, not CPU. Under HTTP/1.1, browsers allow only about six concurrent connections per host, so a few tabs each holding an SSE stream can starve ordinary requests to the same host. HTTP/2 multiplexes many streams over one connection and largely removes the problem.
+## Watch out for
 
-[Proxies and load balancers](/systems-and-infrastructure/forward-vs-reverse-proxy) add idle timeouts, so a quiet connection may be cut unless something is sent periodically: a heartbeat on a WebSocket, or a comment line on an SSE stream. A proxy that buffers responses can also hold SSE messages back until enough accumulate.
-
-A user on a bad connection reads slowly, and the server keeps buffering messages for them. Cap that buffer and drop or disconnect the client, which is [backpressure](/systems-and-infrastructure/backpressure) applied to one connection. When a chat server restarts, every client it held reconnects in the same instant, a [thundering herd](/systems-and-infrastructure/thundering-herd-problem), so clients should reconnect with [exponential backoff](/systems-and-infrastructure/exponential-backoff) and random jitter. And with many servers, a message sent to a user on server A must reach the server holding the recipient's connection, which usually means a shared publish-subscribe layer, often a [message queue](/systems-and-infrastructure/message-queues) or broker, between them.
-
-**Rule of thumb.** If updates flow only from server to client, start with SSE; reach for WebSockets when the client sends often and latency matters, and keep long polling for networks that block both. Whichever you pick, design for reconnection first, because connections will drop.
-
-## Where you'll meet this
-
-In chat and messaging, most of the work is what happens on reconnect: fetching what was missed using a cursor, and not delivering a message twice, which is where [idempotency](/systems-and-infrastructure/idempotency) comes in. A news feed rarely needs a constant stream: SSE or long polling can drive a "new posts" banner while the feed itself loads through normal requests. A notification pipeline uses the same channels for the last hop, from the server that holds the user's connection to the screen.
+- **Quiet connections being cut.** [Proxies](/systems-and-infrastructure/forward-vs-reverse-proxy) close a line on which nothing has moved for a while. Send a tiny message every 20 to 30 seconds.
+- **Everyone reconnecting at once.** When a server restarts, all its browsers come back together. Have each wait a random time (see [Thundering Herd Problem](/systems-and-infrastructure/thundering-herd-problem)).
+- **Too many tabs.** Over the older HTTP/1.1, a browser opens only about six connections to a site, so six tabs with SSE leave none for anything else. Use HTTP/2.
+- **Slow readers.** Messages for someone on a weak connection pile up in your server's memory. Set a limit, and disconnect them when it's reached (see [Backpressure](/systems-and-infrastructure/backpressure)).

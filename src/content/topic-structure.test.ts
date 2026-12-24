@@ -68,11 +68,7 @@ const PENDING: ReadonlySet<string> = new Set([
   'systems-and-infrastructure/backpressure',
   'systems-and-infrastructure/batching-and-asynchronous-writes',
   'systems-and-infrastructure/latency-vs-throughput',
-  'systems-and-infrastructure/monolith-vs-microservices',
-  'systems-and-infrastructure/observability',
   'systems-and-infrastructure/rate-limiting',
-  'systems-and-infrastructure/self-healing-systems',
-  'systems-and-infrastructure/websockets-vs-sse-vs-long-polling',
   'systems-and-infrastructure/worker-pools',
 ]);
 

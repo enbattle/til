@@ -65,13 +65,18 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Systems and Infrastructure',
       ),
       row(
+        'Worker Pools',
+        '/systems-and-infrastructure/worker-pools',
+        'Systems and Infrastructure',
+      ),
+      row(
         'Design a Notification System (like a push, email and SMS service)',
         '/system-design/notification-system',
         'System Design',
       ),
       row(
-        'Worker Pools',
-        '/systems-and-infrastructure/worker-pools',
+        'Backpressure',
+        '/systems-and-infrastructure/backpressure',
         'Systems and Infrastructure',
       ),
     ],
@@ -95,8 +100,8 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'System Design',
       ),
       row(
-        'Distributed Locks',
-        '/systems-and-infrastructure/distributed-locks',
+        'Idempotency',
+        '/systems-and-infrastructure/idempotency',
         'Systems and Infrastructure',
       ),
       row(
@@ -105,16 +110,20 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Systems and Infrastructure',
       ),
       row(
-        'Compilers, Interpreters and JIT Compilation',
-        '/computing-fundamentals/compilers-interpreters-and-jit',
-        'Computing Fundamentals',
+        'Git Rebase vs. Merge',
+        '/engineering-practices/git-rebase-vs-merge',
+        'Engineering Practices',
       ),
       row(
-        'HTTP and HTTPS',
-        '/computing-fundamentals/http-and-https',
-        'Computing Fundamentals',
+        'Outbox Pattern',
+        '/systems-and-infrastructure/outbox-pattern',
+        'Systems and Infrastructure',
       ),
-      row('KV Cache', '/ai-and-ml/kv-cache', 'AI and Machine Learning'),
+      row(
+        'Backpressure',
+        '/systems-and-infrastructure/backpressure',
+        'Systems and Infrastructure',
+      ),
     ],
   ],
   [
@@ -130,11 +139,6 @@ const RECORDED: [string, ReturnType<typeof row>[]][] = [
         'Design a Web Search Engine (like Google Search)',
         '/system-design/search-engine',
         'System Design',
-      ),
-      row(
-        'Focus and Distraction',
-        '/focus-and-attention/why-you-cant-focus-anymore',
-        'Focus and Attention',
       ),
       row('RAG Evaluation', '/ai-and-ml/rag-evaluation', 'AI and Machine Learning'),
       row(
