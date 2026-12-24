@@ -64,9 +64,6 @@ const PENDING_WORD_BUDGET = 1000;
 const PENDING: ReadonlySet<string> = new Set([
   'coding-agents/keeping-ai-native-docs-from-going-stale',
   'coding-agents/triaging-ai-code-review',
-  'computing-fundamentals/big-o-notation',
-  'computing-fundamentals/compilers-interpreters-and-jit',
-  'computing-fundamentals/cpu-caches',
   'computing-fundamentals/data-representation',
   'computing-fundamentals/encoding-hashing-and-encryption',
   'computing-fundamentals/http-and-https',
@@ -75,7 +72,6 @@ const PENDING: ReadonlySet<string> = new Set([
   'computing-fundamentals/rest-vs-grpc-vs-graphql',
   'computing-fundamentals/stack-heap-and-garbage-collection',
   'computing-fundamentals/time-clocks-and-time-zones',
-  'computing-fundamentals/virtual-memory',
   'engineering-practices/git-rebase-vs-merge',
   'engineering-practices/numbers-every-engineer-should-know',
   'engineering-practices/plan-before-you-build',
