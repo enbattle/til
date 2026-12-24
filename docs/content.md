@@ -11,8 +11,8 @@ src/content/
   registry.test.ts      # asserts registry.ts matches the folders on disk
   redirects.ts          # old section/slug -> new, for moved or merged topics
   redirects.test.ts     # every redirect's shape, target and lack of chains
-  topic-structure.test.ts  # the catalog standard (budget, title, rule of thumb,
-                           # systems topics' closing section)
+  topic-structure.test.ts  # the catalog standard (budget, title, four sections)
+                           # and PENDING, the topics not yet rewritten to it
   <section-slug>/
     <topic-slug>.md
 ```
@@ -55,8 +55,11 @@ Body markdown. Fenced ```lang code blocks are syntax-highlighted.
   real YAML parser — it only understands flat `key: value` lines, with
   optional matching quotes around the value. Don't add nested structures
   or lists to frontmatter; put that in the body instead.
-- Link to another topic from within a body using a site-root-relative path,
-  e.g. `[prompt engineering](/ai-and-ml/prompt-engineering)` — the
+- Link to another page from within a body using a site-root-relative path with
+  no trailing slash, e.g. `[prompt engineering](/ai-and-ml/prompt-engineering)`,
+  never a relative path or the site's own full address. A topic or case-study
+  link may end in a `#heading-id`; a link to a section page or `/system-design`
+  may not. `src/lib/catalog-gaps.test.ts` enforces these shapes. The
   `MarkdownRenderer`'s `a` override routes these through React Router so
   they navigate client-side and respect the GitHub Pages base path. An
   `https://` link renders as a normal new-tab external link, and an in-page
@@ -81,31 +84,37 @@ fixes, capped as [content-review.md](content-review.md) says) before
 calling it done, since this is the most frequent change in the repo and
 otherwise the easiest one to skip review on entirely.
 
-Every `systems-and-infrastructure` topic ends with a
-`## Where you'll meet this` section: the exact heading (straight apostrophe),
-with no `#` or `##` heading after it (nested ones in a blockquote or list
-included), at least 25 words. It names the two or three kinds
-of systems where the topic genuinely matters and says what the topic does
-there, drawn from a small fixed set that recurs across topics so the same
-systems connect them: payments and checkout, a news feed or timeline, chat
-and messaging, a URL shortener, and a notification or email pipeline (name
-one outside the set only when none fit).
-`src/content/topic-structure.test.ts` enforces the heading, its position
-and its length (prose words, as the read-time count has them). If a topic
-already ends with a section about where it shows up, rename that section
-instead of adding a second. Other sections' topics don't need it.
-
 ## The catalog standard
 
 Every topic is held to the Writing Standard's
 ["Catalog topics"](writing-standard.md#catalog-topics) section.
-`src/content/topic-structure.test.ts` enforces its mechanical parts on every
-topic, with no exceptions: the word budget, the title pattern, the closing
-rule-of-thumb paragraph, and a `systems-and-infrastructure` topic's closing
-section. It runs the same checks on the content-review eval's drafts in
+`src/content/topic-structure.test.ts` enforces its mechanical parts:
+
+- the word budget;
+- part of the title pattern: no "What is"-style opener, no subtitle, no "&";
+- the four `##` headings, exactly and in order, with nothing before the first
+  and no other `#` or `##` heading, nested ones in a blockquote or list
+  included (a `###` inside a section is fine);
+- one paragraph opening with bold `**Rule of thumb.**`, as the last block of
+  `The essentials`;
+- at least 25 prose words in each section (code blocks don't count;
+  inline code does);
+- one top-level list of 2–4 items in `Watch out for`, with nothing after it.
+
+It runs the same checks on the content-review eval's drafts in
 `evals/content-review/scenarios.md` (see
-[verification.md](verification.md)). The running example and the lecturer
-voice are checked in review.
+[verification.md](verification.md)). The rest of the title
+pattern, the first-section test, the examples and the voice are checked in
+review.
+
+**Topics not yet rewritten.** `PENDING` in that test lists the topics still in
+the older format. They are held only to the title checks above, exactly one
+rule-of-thumb paragraph (anywhere) and 1,000 words. A listed topic counts as
+rewritten, and gets the full checks, when any heading matches one of the four in
+any case or level. Rewriting a topic removes its line: the test fails on an entry
+that passes the full checks or names no topic. Never add a new topic to the list.
+The test can't spot a new topic there, or a listed rewrite whose headings are all
+different, so review checks both.
 
 ## Moving, merging or renaming a topic
 
@@ -114,15 +123,24 @@ external link never breaks.
 
 1. Move the file with `git mv` (to another section's folder, or to a new
    slug), so history follows it. For a merge, fold the old topic's content into
-   the surviving one and delete the old file in the same change.
+   the surviving one, which keeps its file and slug (its title may change), and
+   delete the old file in the same change. If part of it belongs in another
+   topic, put that part there. The old path's `PENDING` line, if it has one,
+   goes too (a topic moved without a rewrite keeps its line, under the new
+   path).
 2. Repoint every link to the old path across `src/content` and
-   `src/system-design` (`git grep -n "/<section>/<old-slug>"`).
-   `src/lib/catalog-gaps.test.ts` fails on a dead internal link (to a topic or
-   case study) in any topic or case-study body, so it
-   catches any link this step misses; `src/lib/system-design.test.ts` also
-   fails a case study's link to a topic that no longer exists.
+   `src/system-design` (`git grep -n "/<section>/<old-slug>"`), each to the
+   page that now covers what it links for. Where that is the linking page
+   itself, remove the link and keep its text; no test catches a self-link.
+   `src/lib/catalog-gaps.test.ts` catches any link this step misses: it fails
+   on an internal link, in any topic or case-study body, to a page that doesn't
+   exist, to a redirected path, or with a `#fragment` that isn't a heading on
+   the target page (`#` and `##` only; a `###` heading has no id).
+   `src/lib/system-design.test.ts` also fails a case study's link to a topic
+   that no longer exists.
 3. Add an entry to `REDIRECTS` in `src/content/redirects.ts`, from the old
-   `section/slug` to the new one. `TopicPage` checks it before falling back to
+   `section/slug` to the new one (for a merge, the surviving topic).
+   `TopicPage` checks it before falling back to
    /not-found and replaces the old URL with the new one; a hard load reaches it
    through `public/404.html`. If an existing entry pointed at the old path,
    repoint it at the new one too, since `redirects.test.ts` fails a chain.

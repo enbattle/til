@@ -8,7 +8,7 @@ description: Add a new topic markdown file to an existing section in this til re
 A new topic file is the most common change in this repo, and the least
 code-shaped: prose held to the
 [Writing Standard](../../../docs/writing-standard.md) (its "Catalog topics"
-section sets the budget, voice, closing rule of thumb and title) and the
+section sets the reader, sections, budget, voice and title) and the
 frontmatter contract in [docs/content.md](../../../docs/content.md), drafted
 directly and then reviewed by a fresh agent. The review stages, and why content
 gets this lighter process, are in
@@ -25,15 +25,17 @@ directly). Don't stretch this skill to cover code changes.
 
 **Rewrite mode.** Rewriting an existing topic to the catalog standard also
 follows this skill, with the same stages. Treat the old text as research notes,
-not a draft to trim: keep what's true and teaches the idea, and rebuild it
-around one running example. The topic keeps its file and slug.
+not a draft to trim: rebuild the topic around one running example, and list
+what you cut for the reviewer. The topic keeps its file and slug, and its line
+leaves `PENDING` in `src/content/topic-structure.test.ts`.
 Before drafting, run `npm run links:inbound -- <section>/<slug>` (for a merge,
 on each topic). It lists every page that links to the topic, with the anchor
-and the sentence around each link. Keep every anchor those links name and
-every term their sentences rely on.
+and the sentence around each link. Keep every term those sentences rely on. If a
+link's anchor names a heading the rewrite removes, drop the `#anchor` and keep
+the link.
 A merge folds one topic into another and deletes the old file; a move changes a
 topic's section or slug. Both follow docs/content.md's "Moving, merging or
-renaming a topic" (`git mv`, repointed links, a `REDIRECTS` entry).
+renaming a topic" (`git mv`, repointed links, a `REDIRECTS` entry, `PENDING`).
 
 ## Stage 1 — Draft the topic
 
@@ -48,13 +50,11 @@ docs/writing-standard.md exactly:
 - Frontmatter: `title` (the title pattern in the Writing Standard's "Catalog
   topics"), one-sentence `summary` (the scannable hook, not a summary of the
   body), `date` (today; a rewrite keeps the original date).
-- Body: define terms before using them, build up from first principles,
-  carry one concrete running example, and write it so a reader with zero
-  prior background on the subject can actually follow it. End with the
-  `**Rule of thumb.**` paragraph.
-- **Budget**: run `npx vitest run src/content/topic-structure.test.ts` rather
-  than estimating: it fails, naming the count, when the prose is over budget,
-  and also checks the title and the rule-of-thumb paragraph.
+- Body: the four sections in "Catalog topics", for the reader it describes.
+  Put `The essentials` through its first-section test before going on.
+- **Structure and budget**: run `npx vitest run src/content/topic-structure.test.ts`
+  rather than estimating: it names the word count when the prose is over budget,
+  and every other mechanical problem. Never add a new topic to its `PENDING` list.
 
 - **If a System Design case study already leans on the new topic's idea,**
   you may add a link to it there, at the point the case study uses it (a
@@ -64,13 +64,9 @@ docs/writing-standard.md exactly:
 - **Link existing topics to the new one where they already lean on it.** If
   other topics use the new topic's central term without explaining it, link
   that term's first mention in each to the new topic. Keep these edits
-  link-only; any other prose change to an existing topic is its own change.
+  link-only; any other prose change to an existing topic is its own change,
+  except the part of a merged topic that moves into a third page.
   List them for the Stage 3 reviewer.
-- **If the section is `systems-and-infrastructure`, end the topic with a
-  `## Where you'll meet this` section**, after the rule-of-thumb paragraph.
-  docs/content.md has the convention, the reference systems and the rules;
-  `src/content/topic-structure.test.ts` fails without it. General claims
-  only (the Writing Standard's "Named companies" rule).
 
 If anything about scope or angle is genuinely ambiguous (which section it
 belongs in, how deep to go), ask the user — don't guess on something only
@@ -84,7 +80,10 @@ npm run verify
 
 `verify` already runs the structural tests (docs/content.md names each one and
 what it catches), so this stage confirms they still pass; it never writes new
-tests. A topic file never needs its own test.
+tests. A topic file never needs its own test. If a test or eval quotes text you
+changed (`RECORDED` in `src/lib/search-content.test.ts`, or a `premise:` comment
+under `evals/`), update it in the same change; a premise's scenario prompt
+changes with it.
 
 ## Stages 3–4 — Review and final gate
 
@@ -92,32 +91,51 @@ Follow [docs/content-review.md](../../../docs/content-review.md) with:
 
 - **`<kind>`**: til topic.
 - **Existing items**: the other topics in the same section.
-- **Files**: the topic in full; the `git diff` of each case study or topic
-  Stage 1 linked to it; for a `systems-and-infrastructure` topic, the "Where
-  you'll meet this" rules in docs/content.md; in rewrite mode, the old version
-  (`git show HEAD:<path>`) of each rewritten or merged topic, and the
-  `npm run links:inbound` output for each.
-- **`<checklist>`**: (1) each link added from a case study or another topic
-  sits where that text uses the concept, and its diff is link-only; (2) the
-  closing "Where you'll meet this" section names general kinds of systems
-  only, every sentence is true of the generic system, and it doesn't re-teach
-  the topic; (3) the Writing Standard's "Catalog topics" section holds: one
-  running example carried through, the lecturer voice, a closing rule of
-  thumb that follows from the body and holds for every example in it; every
-  figure follows from the running example's stated numbers, and a title in
-  the pattern; (4) in rewrite
-  mode, nothing true and needed from the old version (or a merged-away topic)
-  was lost, no claim was made false by compression, and nothing an inbound
-  link relies on (`npm run links:inbound`: an anchor, a defined term) was cut
-  or renamed.
-- **Commit**: the topic and its link edits (and any redirect), with the log
-  row.
+- **Files**: the topic, and any page a merge moved prose into, in full; the
+  `git diff` of that page, of each case study or topic given a link in Stage 1, of
+  each page whose links were repointed or whose anchors were dropped, of
+  `src/content/topic-structure.test.ts`, and of any test or eval Stage 2 updated; in
+  rewrite mode, the old version (`git show HEAD:<path>`) of each rewritten or
+  merged topic, its `npm run links:inbound` output, and the list of what was cut.
+- **`<checklist>`**: (1) no new topic was added to `PENDING` (the test file's
+  diff), a rewritten topic's line is gone from it, and each link added from a
+  case study or another topic sits where that text uses the concept, with a
+  link-only diff (prose a merge moved into another page is reviewed under (3)
+  and (4) instead); (2) before reading the rest,
+  read only `The essentials`, then write down the problem, the idea and when to
+  use it from that text alone; flag any you couldn't state, or could only
+  because you already knew the subject; (3) the Writing Standard's "Catalog
+  topics" section holds: the title is in the pattern, each section does the job its table gives it, one
+  running example carries through both, the harder one breaks or flips the
+  simple one's answer, the rule of thumb follows from the body and holds for
+  every example in it, and every figure follows from the running example's
+  stated numbers; (4) in rewrite mode, go through the list of cuts and compare
+  with the old version yourself: flag a cut only if it makes a claim false,
+  would lead a reader to a wrong decision, or breaks what an inbound link
+  relies on (such as a defined term); other cuts are intended.
+- **Commit**: the topic, its link edits, any page a merge moved prose into, and
+  any redirect, `PENDING` removal or updated test or eval, with the log row.
 
 ## Batch mode
 
 Several topics can be added or rewritten at once. A drafter's Stage 2 is the
 self-check in docs/content-review.md's "Batch mode", with nothing added. Plan
-merges and moves before drafting so no two drafters edit the same
-file; one drafter owns each merge. The integration step adds the batch's `REDIRECTS`
-entries, once for the batch, since every drafter would otherwise edit that
-file.
+merges, moves and repointed links before drafting so no two drafters change the
+same page's prose; one drafter owns each merge. In its own worktree, each drafter makes
+its topics' `PENDING` edits and, for a merge or move, its `REDIRECTS` edits (the
+new entry, and any old entry that pointed at the old path), since its
+self-check fails otherwise. The integration step then makes the batch's
+`PENDING` and `REDIRECTS` edits once, rather than copying either file from a
+worktree, since every drafter edits its own copy of the same file.
+
+- **Links and anchors on other pages.** No draft links to a `#heading` on a
+  batch-mate's page. A drafter whose change breaks a link or anchor on another
+  page repoints or drops it in its own worktree, so its self-check passes, and
+  reports it. Integration makes that edit again in the final copy of the page
+  (the batch-mate's version, if it is a batch-mate's) instead of copying the
+  file. If a batch-mate deleted the page, it stays deleted, and the edit goes
+  wherever the merge moved that link.
+- **Tests and evals that quote old text.** A drafter reports a test that fails
+  for this reason and leaves it. Integration updates each once, after all pages
+  are in, since search results depend on every page. Stale eval premises show up
+  only in its `verify`: the self-check doesn't run `check:eval-premises`.

@@ -46,7 +46,7 @@ export function section(page: HTMLElement, heading: string): Element[] | null {
 
 /** [] when `body` has at most `budget` prose words (`proseWordCount`), else
  * one problem naming the count: "2301 words, over the 2300-word budget", or
- * with `name` "…the 1000-word catalog budget". */
+ * with `name` "…the 600-word catalog budget". */
 export function wordBudgetProblems(body: string, budget: number, name = ''): string[] {
   const words = proseWordCount(body);
   return words <= budget

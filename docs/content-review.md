@@ -15,7 +15,7 @@ and doesn't spend a separate agent.
 
 ## Stage 3 — Independent review
 
-First, whoever drafted (you, or a batch drafter) tests the closing rule of
+First, whoever drafted (you, or a batch drafter) tests the page's rule of
 thumb, and in a case study each decision's rule, against every example on the
 page; a rule that fails the page's own example is the finding reviews raise
 most often.
@@ -77,7 +77,8 @@ integration step of its own.
 1. One drafter agent per item, in parallel, each in its own worktree
    (`isolation: "worktree"`), runs the skill's Stages 0–2 only, with Stage 2
    replaced by `npx vitest run src` (tests outside each content folder also
-   pin titles, headings and body words) and Prettier on its files, plus any
+   pin titles, headings and body words; every failure is fixed, except one the
+   skill leaves to integration, which the drafter reports) and Prettier on its files, plus any
    extra check the skill's batch-mode bullet adds: several `npm run verify`
    runs at once overload the machine, and step 4 runs it once. Before
    reporting, the drafter also runs Stage 3's rule-of-thumb check on its page. Drafters run on Sonnet (`model: "sonnet"`) from one brief you write
@@ -94,7 +95,7 @@ integration step of its own.
    since `npx` would then fetch a different version of the tool.
 2. Before a reviewer starts, check the draft yourself, since a drafter's report is not that check. Drafters don't commit, so `git -C <worktree> status --porcelain` must list the item's page (and, for a case study, its `.d2` and rendered files). Then run the kind's structure test from the worktree (`npx vitest run src/content/topic-structure.test.ts` or `src/system-design/case-study-structure.test.ts`), and run it again after step 3's fixes. Each item then gets one fresh Stage 3 reviewer, whose instruction adds: "Report
    only High and Medium correctness findings; a Teaching progression
-   violation is Medium." Its existing items include the
+   violation or a failed first-section test is Medium." Its existing items include the
    batch-mates' titles and slugs, and it also gets the drafts of any
    batch-mate the item links to.
 3. Its findings go through Stage 3's triage. You apply the fixes once, with no full re-review (Fix rounds `1`), then send them back to the same reviewer
@@ -102,7 +103,7 @@ integration step of its own.
    each fix holds or names what the fix broke, raising nothing new, and needs
    no new agent. A broken fix gets one more fix and confirmation (Fix rounds `2`); one still
    broken, or a High from the review, goes to the user.
-4. Integrate: copy each item's files from its worktree and run the skill's
+4. Integrate: copy each item's files from its worktree, delete the files it deleted, and run the skill's
    integration step, then run Stage 4 once for the batch (pre-gate steps,
    `npm run verify`, the scope check), with one pipeline-log row per item.
 5. After the user's go-ahead, open one pull request for the batch, then remove

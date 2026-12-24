@@ -4,19 +4,23 @@ The bar every published topic and case study meets. Every
 reviewer of published prose is given this file;
 [docs/NON_NEGOTIABLES.md](NON_NEGOTIABLES.md) #4 makes it binding.
 
-Every topic is written so a reader with **zero prior background** on the
-subject can walk away with real understanding — possibly needing a second
-pass on denser subjects, not assumed on the first read. Concretely:
+Every page is written so a reader with **no background in its subject** can
+walk away with real understanding — possibly needing a second pass on denser
+subjects, not assumed on the first read. For a catalog topic, that reader is
+an engineer meeting the subject for the first time
+([Catalog topics](#catalog-topics) says what they already know); a case study
+assumes zero background. Concretely:
 
-- Build up from first principles, at a beginner's pace;
+- Build up from first principles, at a beginner's pace (a catalog topic starts
+  from what its reader already knows);
   [Teaching progression](#teaching-progression) below says how.
 - Prefer concrete examples (code, a worked scenario) over abstract
   description.
 - The `summary` frontmatter field is a one-sentence scannable hook — it's
-  the only place terseness is the goal. The body is a teaching write-up,
-  not a short "gotcha" note. (Every page has a word budget; the two
-  sections below say how catalog topics and case studies meet this standard
-  within it.)
+  the only place terseness comes before teaching. The body is a teaching
+  write-up, however short, not a "gotcha" note. (Every page has a word budget;
+  the two sections below say how catalog topics and case studies meet this
+  standard within it.)
 - Prose reads like something a knowledgeable person actually wrote, not
   a generically AI-patterned draft: avoid stock rhetorical crutches
   ("not just X — it's Y," "that's the real/actual X" as a closer),
@@ -38,10 +42,6 @@ pass on denser subjects, not assumed on the first read. Concretely:
   follows from its stated requirements, every key decision names the
   alternative it turns down, and it describes a plausible design, not a
   specific company's (see "Named companies" below).
-- A systems topic's `Where you'll meet this` section says what the topic does
-  in a kind of system, in terms of what the topic just taught; it doesn't
-  re-teach the mechanism. It makes claims about generic systems only (see
-  "Named companies" below).
 - Every substantive technical claim is independently verified against
   real knowledge of the subject before publishing, not assumed correct
   because it reads confidently.
@@ -62,21 +62,24 @@ ones that don't yet.
 
 - **Four stages, in order.** (1) The reader's situation: a concrete scenario,
   with a number where the subject has one, and the question the page answers
-  in one plain sentence. (2) The route: before the first `##` heading, one
-  sentence naming what the page covers, in order ("the obvious formula, why it
+  in one plain sentence. (2) The route, in a case study: before the first `##`
+  heading, one sentence naming what the page covers, in order ("the obvious formula, why it
   breaks when you add a server, and the ring that fixes it"). Naming the
   content this way isn't the meta-commentary banned above, which is talk about
   what is interesting or important. (3) The core idea, built one step at a
   time. Where a reader would first suggest something simpler, start there and
   show it fail on the running example. (4) Only then the complications,
   costs, variations and product specifics.
-- **Describe, then name.** A new term is any word a zero-background reader
-  couldn't define. A term the page teaches is shown before it is named ("bend
+- **Describe, then name.** A new term is any word the page's reader couldn't
+  define. A term the page teaches is shown before it is named ("bend
   the range into a circle… give this ring 100 positions"), and gets a plain
-  sentence of its own plus an example. A term the page only uses gets a short
-  gloss where it first appears, as in "entropy (randomness)", at most one gloss
-  per sentence, and a link to the page that teaches it. At most two new terms
-  per paragraph, and none before its definition or gloss.
+  sentence of its own plus an example. A bullet that teaches a term follows the
+  same order, so its bold lead can't be the undefined term. In a catalog topic
+  the example may come in a later section, and two opposing options may be
+  described and named in one sentence, description first. A term the page
+  only uses gets a short gloss where it first appears, as in "entropy
+  (randomness)", at most one gloss per sentence, and a link to the page that
+  teaches it. At most two new terms per paragraph, and none before its definition or gloss.
 - **One job per paragraph**: set up a problem, explain one step, or work one
   example. A paragraph over five sentences is almost always doing two.
 - **End each stage on the next problem**, so the reader knows why the next
@@ -93,6 +96,14 @@ ones that don't yet.
   struggled has the gist before going on ("So the ring keeps moves small, and
   virtual nodes keep shares even.").
 
+In a catalog topic, the four fixed headings are the route, so stage 2 needs no
+sentence. `The essentials` holds stage 1, where the concrete problem stands in
+for the question, and the core of stage 3: the idea, then its name. Its rule
+of thumb is the one-line restatement. `A simple example` finishes stage 3 by
+showing the idea work. `A harder example` and `Watch out for` are stage 4, and
+the harder example opens with what changed, which is the hand-off from the
+simple one.
+
 In a case study, the template ([docs/case-studies.md](case-studies.md)) fixes
 the section order. Its intro holds stages 1 and 2. `Start simple` is stage
 3's simple version: the design a reader would suggest first, shown breaking on
@@ -105,23 +116,39 @@ restatement.
 
 ## Catalog topics
 
-A topic under `src/content/` teaches one idea from zero background, and it is
-where case studies send a reader for more. It gets more room than those
-pages, but not unlimited room: a reader should finish it in one sitting.
+A topic under `src/content/` teaches one idea, as briefly as it can while still
+giving the essentials, a simple and a harder example, and what to watch out
+for. It is also where case studies send a reader for more.
 
-- **Five minutes at most.** At most 1,000 words of prose, about 5
-  minutes at 230 words a minute; aim for 600–900 (3 or 4 min). Words count as in the section below (tables count; code blocks and
-  frontmatter don't). In code, `src/lib/reading-time.ts` owns the number as
+- **The reader** is an engineer meeting the topic for the first time, or coming
+  back to it after a while. Assume general working knowledge, such as databases,
+  transactions, HTTP, threads, hash functions and basic SQL. Explain the topic's own terms, and
+  any specialised term it borrows. A `focus-and-attention` topic assumes no
+  subject knowledge.
+- **Four sections.** The body is exactly these `##` headings, in this order,
+  with nothing before the first:
+
+| Section            | Holds                                                                                                                                                                                              |
+| ------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `The essentials`   | The problem in a concrete situation, the idea, its name and when to use it, in about 200 words or fewer. Its last paragraph opens with bold `**Rule of thumb.**` and gives the rule to carry away. |
+| `A simple example` | The idea working, with real numbers or code.                                                                                                                                                       |
+| `A harder example` | The same scenario where the simple answer breaks or, for "X vs. Y", where the choice flips.                                                                                                        |
+| `Watch out for`    | One list of 2–4 real mistakes, each with its consequence or fix.                                                                                                                                   |
+
+- **The first-section test.** Read only `The essentials`, then say what the
+  problem is, what the idea is and when to use it. If the reader above couldn't
+  do that from those words alone, the topic fails (a Medium finding). The two
+  summaries below show the difference.
+- **At most 600 words of prose; aim for 350–500.** Stop when the four sections
+  are covered: the cap isn't a target, and a merged topic gets no extra. Words
+  count as in the section below (tables count; code blocks and frontmatter
+  don't). In code, `src/lib/reading-time.ts` owns the number as
   `CATALOG_WORD_BUDGET`, which `src/content/topic-structure.test.ts` imports.
-- **The lecturer voice and one running example**, exactly as the section
-  below describes them: talk to the reader, ask their next question, and carry
-  one example from the first section to the last instead of starting a new one
-  per section.
-- **A closing rule of thumb.** The body ends with one paragraph that opens
-  with bold `**Rule of thumb.**` and gives the rule a reader should carry away
-  ("**Rule of thumb.** Cache what is read often and changes rarely."). In
-  `systems-and-infrastructure`, it is the last block before
-  `## Where you'll meet this` (docs/content.md), which stays the last section.
+- **What to cut.** Keep a "why" when missing it would lead the reader to a wrong
+  decision. Otherwise cut it.
+- **The lecturer voice and one running example**, as the section below
+  describes them: talk to the reader, and carry one scenario from
+  `The essentials` through both examples.
 - **One title pattern.** A plain noun phrase ("Consistent Hashing") or
   "X vs. Y" ("Latency vs. Throughput"). Join with "and", never "&". No
   "What is…", "What are…" or "What's…" opener, and no subtitle of any kind
@@ -129,16 +156,30 @@ pages, but not unlimited room: a reader should finish it in one sitting.
   all-caps acronym gloss in parentheses ("Cross-Site Scripting (XSS)"), which
   is allowed and isn't a subtitle.
 
+This summary fails the first-section test, because it only works for a reader
+who already knows the terms:
+
+> Optimistic locking uses version checks to detect write conflicts at commit time, while pessimistic locking acquires exclusive row locks up front.
+
+This one passes. It goes problem, then idea, then name:
+
+> Two buyers click "Buy" on the last ticket at the same moment. Both requests read a stock of 1, both write 0, and you've sold one ticket twice. That's a **race condition**: each request is correct alone, but the result depends on how their steps interleave.
+>
+> The fix is to leave no gap between the check and the write. If both fit in one SQL statement, let the database do it. If they don't, either lock the row before reading it (**pessimistic locking**) or write only if the row hasn't changed since you read it (**optimistic locking**).
+>
+> **Rule of thumb.** Try one guarded statement first. Otherwise, use a version check when conflicts are rare and a row lock when they're common.
+
 [docs/content.md](content.md) says which of these rules
-`topic-structure.test.ts` enforces.
+`topic-structure.test.ts` enforces, and what a topic not yet rewritten to them
+is held to.
 
 ## Case studies
 
 These pages prepare a reader to talk through a design in an interview. A
 reader who zones out halfway learns nothing, so they trade completeness for a
 page someone finishes and remembers. Where a rule above
-pulls the other way, this section decides for these pages; catalog topics
-teach more depth, and they are where these pages send a reader for more.
+pulls the other way, this section decides for these pages; catalog topics,
+written for an engineer, teach more depth, and they are where these pages send a reader for more.
 
 - **About ten minutes.** At most 2,300 words of prose, about ten minutes at
   230 words a minute; aim for roughly 1,700–2,000, not the cap. Tables count;

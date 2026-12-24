@@ -32,8 +32,8 @@ For each scenario, read fresh:
 - the Stage 3 instruction from `docs/content-review.md`, verbatim, with
   `<kind>` and `<checklist>` filled in from the reviewing skill's `SKILL.md`
   (`add-topic` for `CR-*`, `add-case-study` for `CS-*`), replacing a checklist item that doesn't apply to the draft with
-  "none", as a real run would (`CR-*` drafts link nothing, and only a
-  `systems-and-infrastructure` draft gets add-topic's item 2);
+  "none", as a real run would (`CR-*` drafts link nothing and
+  rewrite nothing, so add-topic's items 1 and 4 are "none");
 - `docs/writing-standard.md`;
 - the existing items for the near-duplicate check: the scenario's
   **Section**'s topics (`ls src/content/<section>/`) for `CR-*`, the case

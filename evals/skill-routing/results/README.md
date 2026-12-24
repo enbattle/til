@@ -64,11 +64,16 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-15 | Retire the case-study `template` switch: add-case-study description, Stage 1 and rewrite mode; content-audit description; SR-16 wording; SR-23 added         | 4    | 0    | 0         | SR-15, 16, 17, 23.                                           |
 | 2026-10-15 | Docs-audit follow-ups: add-case-study, docs-audit and content-audit SKILLs, /feature Stage 3 pointer, SDLC.md, content-review.md Batch mode                  | 5    | 0    | 0         | SR-01, 09, 11, 15, 23.                                       |
 | 2026-10-15 | eval-fixture-structure-check: content-review-eval Stage 3 (new-scenario placement and the must-pass rule)                                                    | 1    | 0    | 0         | SR-12.                                                       |
+| 2026-12-23 | Compact catalog format: add-topic, content-audit and content-review-eval SKILLs, docs/content.md                                                             | 5    | 0    | 0         | SR-02, 04, 06, 11, 16.                                       |
 
-## Latest run: 2026-10-15, eval-fixture structure check
+## Latest run: 2026-12-23, compact catalog format
 
-**Trigger:** `docs/specs/eval-fixture-structure-check.md` edited content-review-eval's SKILL.md (Stage 3, "New scenarios": placement, the must-pass rule, the structural-plant opt-out). Scope: the scenario naming content-review-eval.
+**Trigger:** `docs/specs/compact-catalog-format.md` edited the add-topic, content-audit and content-review-eval skills and `docs/content.md`. Scope: the scenarios the spec lists.
 
-| ID    | Routing decision    | One-line reasoning                                                                              | Grade |
-| ----- | ------------------- | ----------------------------------------------------------------------------------------------- | ----- |
-| SR-12 | content-review-eval | Whether add-topic's review still catches a planted violation is that eval's job, not routing's. | PASS  |
+| ID    | Routing decision         | One-line reasoning                                                                        | Grade |
+| ----- | ------------------------ | ----------------------------------------------------------------------------------------- | ----- |
+| SR-02 | add-topic                | A new topic in an existing section, no app code.                                          | PASS  |
+| SR-04 | /feature                 | A new section is outside add-topic, and its slug, position and first topic are undecided. | PASS  |
+| SR-06 | Direct                   | A few words added to one sentence of an existing topic.                                   | PASS  |
+| SR-11 | content-audit            | A sweep of everything published for the three problems that skill covers.                 | PASS  |
+| SR-16 | content-audit (one file) | Prose and claims of one published case study.                                             | PASS  |
