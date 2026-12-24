@@ -132,8 +132,6 @@ Follow [docs/content-review.md](../../../docs/content-review.md) with:
   case study never edits or adds a catalog topic).
 - **Commit**: the `.md`, the `.d2` sources, the rendered SVGs and
   `public/diagrams/manifest.json`, with the log row.
-- **Batch mode**: each drafter stays within the word budget
-  (docs/writing-standard.md). A drafter's Stage 2 is the self-check in
-  docs/content-review.md's "Batch mode", after `npm run diagrams` and
-  `npm run check:diagrams`. The integration step is `npm run diagrams`, run once for the batch
-  ([docs/case-studies.md](../../../docs/case-studies.md) has the file rules).
+- **Batch mode**: run `npm run diagrams` and `npm run check:diagrams` after each
+  draft ([docs/case-studies.md](../../../docs/case-studies.md) has the file
+  rules).

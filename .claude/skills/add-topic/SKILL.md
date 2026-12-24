@@ -118,24 +118,12 @@ Follow [docs/content-review.md](../../../docs/content-review.md) with:
 
 ## Batch mode
 
-Several topics can be added or rewritten at once. A drafter's Stage 2 is the
-self-check in docs/content-review.md's "Batch mode", with nothing added. Plan
-merges, moves and repointed links before drafting so no two drafters change the
-same page's prose; one drafter owns each merge. In its own worktree, each drafter makes
-its topics' `PENDING` edits and, for a merge or move, its `REDIRECTS` edits (the
-new entry, and any old entry that pointed at the old path), since its
-self-check fails otherwise. The integration step then makes the batch's
-`PENDING` and `REDIRECTS` edits once, rather than copying either file from a
-worktree, since every drafter edits its own copy of the same file.
+Follow docs/content-review.md's "Batch mode". Do merges and moves first, so later
+drafts link to the pages that remain. A test that quotes old text (Stage 2) is
+updated once, after the last draft, since search results depend on every page;
+until then its failure is expected.
 
-- **Links and anchors on other pages.** No draft links to a `#heading` on a
-  batch-mate's page. A drafter whose change breaks a link or anchor on another
-  page repoints or drops it in its own worktree, so its self-check passes, and
-  reports it. Integration makes that edit again in the final copy of the page
-  (the batch-mate's version, if it is a batch-mate's) instead of copying the
-  file. If a batch-mate deleted the page, it stays deleted, and the edit goes
-  wherever the merge moved that link.
-- **Tests and evals that quote old text.** A drafter reports a test that fails
-  for this reason and leaves it. Integration updates each once, after all pages
-  are in, since search results depend on every page. Stale eval premises show up
-  only in its `verify`: the self-check doesn't run `check:eval-premises`.
+When a merge moves prose to a third page, that page's other text isn't under
+review unless it is an item too; tell the reviewer so. If it is one, use the moved
+part as notes for its draft and list it for the reviewer. If the moved prose would
+put a page over its word budget, cut the moved prose, not the page.

@@ -18,11 +18,7 @@ to code trades a small amount of upfront thinking for a much larger amount
 of potential rework. The stages below are what that upfront thinking looks
 like made concrete, not ceremony for its own sake.
 
-## Why three agents, not one per step
-
-(These are three roles. A role can run as several agents when its content is
-too large for one context, as the 2026-09 case-study summaries run did with 16
-studies and about 110,000 words; the feature skill says how.)
+## Why two agents, not one per step
 
 **A separate agent is worth its cost only where independence prevents a
 specific, identifiable bias**, not because a step has its own name. Even in
@@ -41,26 +37,31 @@ Applying that test to each step:
   implementation, even in a later turn, already holds it in mind, and the
   tests quietly get shaped to fit it. A fresh agent with no implementation
   plan is the only way to make tests reflect the spec.
-- **Implementation** is separate from both of the above, and specifically
-  from review — the one rule enforced almost universally in real
-  engineering orgs: the author of a change doesn't approve their own
-  change. A fresh agent for review also sidesteps a second LLM-specific
-  problem beyond bias: performance degrades as a context fills, not only
-  once it's full, so a reviewer that inherited the entire spec-to-
-  implementation conversation is working with more degraded attention
-  than one that opens fresh with just the diff and the spec. That is also why
-  `/code-review` isn't the pipeline's reviewer: invoked through the `Skill`
-  tool it forks from the calling session and inherits the implementer's
-  framing.
+- **Implementation** stays with the orchestrating session. It already holds the
+  spec and the code it explored, and a fresh agent would spend most of its
+  tokens reading them again. Two things keep it honest: the locked tests it
+  can't edit, and a review it doesn't run.
+- **Review** is separate from implementation — the one rule enforced almost
+  universally in real engineering orgs: the author of a change doesn't approve
+  their own change. A fresh agent also sidesteps a second, LLM-specific
+  problem: performance degrades as a context fills, not only once it's full,
+  so a reviewer that inherited the whole conversation would have worse
+  attention than one that opens with just the diff and the spec. That is also
+  why `/code-review` isn't the pipeline's reviewer: invoked through the `Skill`
+  tool it forks from the calling session and inherits its framing.
 - **UI verification** is folded into review: it exists for the same reason
-  (a perspective that isn't the implementer's), so a separate agent would add
+  (a perspective that isn't the author's), so a separate agent would add
   cost without independence. A human reviewer clicks through a UI change
   themselves.
-- **Documentation** stays with the implementer, as docs-as-code normally
+- **Documentation** goes with implementation, as docs-as-code normally
   works. Docs aren't a correctness check, so independence has nothing to
   protect.
 
-That leaves three worker agents with real, distinct jobs — a test-writer, an implementer, and an adversarial reviewer — plus the orchestrating session handling spec and coordination throughout. The few single-purpose agents a stage may add (a finding triager, a fixer and a process-edit reader) are listed in [`/feature`](../.claude/skills/feature/SKILL.md), just after its numbered rules.
+That leaves two agents with real, distinct jobs, a test-writer and an adversarial
+reviewer, with the orchestrating session doing the rest. Until 2026-12 the
+implementer, finding triager and fixer were fresh agents too; they were folded
+in to save tokens. The dispute rule under "Why finding triage comes before any
+fix" replaces the triager's independence.
 
 ## Why a fresh agent, never a fork
 
@@ -87,10 +88,10 @@ sight, and opens with a near-empty context, where attention is best (above).
 2. **Tests first (red).** Written against the spec, by an agent that never
    sees or writes the implementation.
 3. **Implementation (green) + docs.** Written to satisfy the tests from
-   stage 2, by a separate agent that never edits a test file — the failing
-   tests are the specification it's building against, not something to
-   bend to fit whatever it happens to build. This agent also updates any
-   project conventions the change affects.
+   stage 2, by the orchestrating session, which never edits a locked test — the
+   failing tests are the specification it's building against, not something to
+   bend to fit whatever it happens to build. Any project conventions the change
+   affects are updated here too.
 4. **Adversarial review (code + UI).** An independent pass over the diff —
    no visibility into either prior stage's reasoning, only the spec and
    the code as it stands — that also drives the feature in a browser if it
@@ -125,15 +126,14 @@ sight, and opens with a near-empty context, where attention is best (above).
 An adversarial reviewer is told to assume nothing is correct, which is right
 for finding problems and wrong for deciding what to do about them: left
 unchecked, each round turned theoretical edge cases into permanent tests and
-rules. So a finding is confirmed against the current repo before anyone fixes
-it, by a fresh agent in the implementer role: not the reviewer, who would
-defend its findings, and not the orchestrator, who wants the run finished.
-The orchestrator assigns outcomes from that evidence but may not reject or
-defer a finding the triager confirmed reachable without asking the user; a
-finding is contested when the triager disputes one the reviewer rated High,
-or the orchestrator wants to overrule the triager. In the content skills'
-shared review ([content-review.md](content-review.md)) the orchestrator may
-confirm prose findings itself, but a rejection must quote the text or source that disproves the finding. The outcome weighs impact against likelihood rather than history alone, so a
+rules. So a finding is confirmed against the current repo, with quoted
+evidence, before anyone fixes it. The orchestrating session does this. It also
+wrote the code and wants the run finished, so it can accept a finding alone but
+not wave off one that is High, Medium or reachable: a reachable finding is only
+deferred by the user, and a disputed High or Medium goes back to the reviewer with the evidence, then to
+the user if the reviewer stands by it. In the content skills' shared review
+([content-review.md](content-review.md)) a rejection must quote the text or
+source that disproves the finding. The outcome weighs impact against likelihood rather than history alone, so a
 severe class that hasn't happened yet still gets fixed, and every rejected or
 deferred finding is written down with its reason so the next review doesn't
 raise it again. A regression test is added only where the problem could

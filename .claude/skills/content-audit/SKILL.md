@@ -107,8 +107,8 @@ Confirmed findings are low-risk text edits (not behavioral code), so
 apply them directly — no separate fix agent needed for a small finding
 count, the same reasoning `docs-audit` Stage 3 gives (the independent
 audit in Stage 2 already was the check). If the finding count is large
-(many files, many findings per file), batch the fixes across fresh
-agents again rather than applying dozens of edits serially yourself.
+(many files, many findings per file), fix one section at a time, in
+fresh sessions if they no longer fit in one.
 For a finding you disagree with, or a
 correctness claim that needs a judgment call the audit agent couldn't
 make on its own, resolve it yourself or ask the user rather than

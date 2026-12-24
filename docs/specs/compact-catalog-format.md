@@ -136,6 +136,11 @@ Dropped at spec, because the product no longer has the section: every reject cas
 - **Fixed in the docs, no test:** a merge can leave a page linking to itself; batch integration now covers repointed links on a batch-mate's page and deleted files.
 - **Known limitations** (theoretical; no page has these shapes): a link definition, comment or footnote after the `Watch out for` list fails as "not the last block"; a bold or linked heading passes as the exact heading; `|` or `;` as a subtitle separator passes; `https://enbattle.github.io//til/` and `https://enbattle.github.io./til/` pass as external links.
 
+## As built
+
+- **Process change, added at the user's request before the pull request.** Subagents now only write tests, review and run evals. `/feature`'s implementer, finding triager and fixer, and batch mode's drafters and worktrees, are folded into the main session; `docs/NON_NEGOTIABLES.md` #8 changes to match. Design 5's batch details are replaced by `docs/content-review.md`'s new "Batch mode", and batches drop from about eight topics to four.
+- **`/feature` runs every `verify` step separately before locking tests.** In this run a partial gate locked a `check:colors` failure.
+
 ## Verification
 
 - Stage gates as in `/feature`, then `npm run verify`.

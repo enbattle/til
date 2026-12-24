@@ -32,7 +32,7 @@ as files in the repository and shipped with the next build.
 
 Use `/feature <description>` — it runs this repo's full spec → TDD →
 implementation → adversarial review (code + UI) → retrospective pipeline,
-with the test-writer, implementer and reviewer as separate, fresh agents. See
+with the test-writer and reviewer as separate, fresh agents. See
 [docs/SDLC.md](docs/SDLC.md) for why it's shaped this way and
 [`.claude/skills/feature/SKILL.md`](.claude/skills/feature/SKILL.md) for
 the exact steps. Skip it for genuinely small, unambiguous changes (a typo,
