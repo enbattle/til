@@ -26,8 +26,7 @@ directly). Don't stretch this skill to cover code changes.
 **Rewrite mode.** Rewriting an existing topic to the catalog standard also
 follows this skill, with the same stages. Treat the old text as research notes,
 not a draft to trim: rebuild the topic around one running example, and list
-what you cut for the reviewer. The topic keeps its file and slug, and its line
-leaves `PENDING` in `src/content/topic-structure.test.ts`.
+what you cut for the reviewer. The topic keeps its file and slug.
 Before drafting, run `npm run links:inbound -- <section>/<slug>` (for a merge,
 on each topic). It lists every page that links to the topic, with the anchor
 and the sentence around each link. Keep every term those sentences rely on. If a
@@ -35,7 +34,7 @@ link's anchor names a heading the rewrite removes, drop the `#anchor` and keep
 the link.
 A merge folds one topic into another and deletes the old file; a move changes a
 topic's section or slug. Both follow docs/content.md's "Moving, merging or
-renaming a topic" (`git mv`, repointed links, a `REDIRECTS` entry, `PENDING`).
+renaming a topic" (`git mv`, repointed links, a `REDIRECTS` entry).
 
 ## Stage 1 — Draft the topic
 
@@ -54,7 +53,7 @@ docs/writing-standard.md exactly:
   Put `The essentials` through its first-section test before going on.
 - **Structure and budget**: run `npx vitest run src/content/topic-structure.test.ts`
   rather than estimating: it names the word count when the prose is over budget,
-  and every other mechanical problem. Never add a new topic to its `PENDING` list.
+  and every other mechanical problem.
 
 - **If a System Design case study already leans on the new topic's idea,**
   you may add a link to it there, at the point the case study uses it (a
@@ -93,16 +92,13 @@ Follow [docs/content-review.md](../../../docs/content-review.md) with:
 - **Existing items**: the other topics in the same section.
 - **Files**: the topic, and any page a merge moved prose into, in full; the
   `git diff` of that page, of each case study or topic given a link in Stage 1, of
-  each page whose links were repointed or whose anchors were dropped, of
-  `src/content/topic-structure.test.ts`, and of any test or eval Stage 2 updated; in
-  rewrite mode, the old version (`git show HEAD:<path>`) of each rewritten or
-  merged topic, its `npm run links:inbound` output, and the list of what was cut.
-- **`<checklist>`**: (1) no new topic was added to `PENDING` (the test file's
-  diff), a rewritten topic's line is gone from it, and each link added from a
-  case study or another topic sits where that text uses the concept, with a
+  each page whose links were repointed or whose anchors were dropped, and of any
+  test or eval Stage 2 updated; in rewrite mode, the old version
+  (`git show HEAD:<path>`) of each rewritten or merged topic, its `npm run links:inbound` output, and the list of what was cut.
+- **`<checklist>`**: (1) each link added from a case study or another topic
+  sits where that text uses the concept, with a
   link-only diff (prose a merge moved into another page is reviewed under (3)
-  and (4) instead); (2) before reading the rest,
-  read only `The essentials`, then write down the problem, the idea and when to
+  and (4) instead); (2) before reading the rest, read only `The essentials`, then write down the problem, the idea and when to
   use it from that text alone; flag any you couldn't state, or could only
   because you already knew the subject; (3) the Writing Standard's "Catalog
   topics" section holds: the title is in the pattern, each section does the job its table gives it, one
@@ -114,7 +110,7 @@ Follow [docs/content-review.md](../../../docs/content-review.md) with:
   would lead a reader to a wrong decision, or breaks what an inbound link
   relies on (such as a defined term); other cuts are intended.
 - **Commit**: the topic, its link edits, any page a merge moved prose into, and
-  any redirect, `PENDING` removal or updated test or eval, with the log row.
+  any redirect, and any updated test or eval, with the log row.
 
 ## Batch mode
 

@@ -88,11 +88,8 @@ and this instruction, close to verbatim, with each owning skill's Stage 3
 > bullet of docs/writing-standard.md, including its "Teaching progression",
 > "Catalog topics" and "Case studies" sections.
 > Skip an item that only fits a new draft (a link-only diff, rewrite mode).
-> A topic listed in `PENDING` in `src/content/topic-structure.test.ts` isn't
-> rewritten to the "Catalog topics" format yet: don't report its sections, its
-> length or a failed first-section test. Read what an item needs: a case
-> study's `.d2` sources under `src/system-design/diagrams/` and the topics it
-> links.
+> Read what an item needs: a case study's `.d2` sources under
+> `src/system-design/diagrams/` and the topics it links.
 >
 > <the Stage 3 `<checklist>` of each skill that owns a kind in this batch>
 >

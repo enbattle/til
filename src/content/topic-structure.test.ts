@@ -32,10 +32,6 @@ import { wordBudgetProblems } from '@/test/structure';
  *   does);
  * - `## Watch out for` holds exactly one top-level list, of 2 to 4 items, and
  *   it is the section's last block (a sentence may introduce it).
- *
- * A topic in `PENDING` isn't converted yet and is held to less, unless it
- * already uses one of the four headings, in any case and at any level; see
- * there.
  */
 
 const ESSENTIALS = 'The essentials';
@@ -45,24 +41,6 @@ const RULE = 'Rule of thumb.';
 const SECTION_MIN_WORDS = 25;
 const WATCH_MIN_ITEMS = 2;
 const WATCH_MAX_ITEMS = 4;
-
-/** The word budget of a topic still in `PENDING`: what every topic was held to
- * before the compact format. Its own number, not `CATALOG_WORD_BUDGET`, and
- * deleted with the list. */
-const PENDING_WORD_BUDGET = 1000;
-
-/**
- * The topics (`section/slug`) not yet rewritten to the compact format. Each is
- * still held to the title rules, one rule-of-thumb paragraph and
- * `PENDING_WORD_BUDGET`. One with a heading that matches any of the four
- * `HEADINGS`, in any case and at any level, is a rewrite, so it gets the full
- * checks although it's listed: a mistake in it can't hide behind the list.
- * Rewriting a topic removes its line: the test fails on an entry that already
- * passes the full checks or names no topic, so the list only shrinks. Never add
- * a new topic to it.
- */
-const PENDING: ReadonlySet<string> = new Set([
-]);
 
 interface TopicSource {
   title: string;
@@ -256,54 +234,15 @@ function structureProblems({ title, body }: TopicSource): string[] {
   ];
 }
 
-/** Why a topic in `PENDING` got the full checks: the first problem listed for
- * a rewritten topic that fails any of them. */
-const REWRITTEN_WHILE_PENDING =
-  'a rewritten topic still in PENDING: it uses the four-section headings, so the full checks apply (fix the problems below, then remove it from PENDING)';
-
-/** Whether any heading in the body, at any depth and nested or not, matches one
- * of the four `HEADINGS` in any case: the topic has been rewritten, at least in
- * part, even if its headings are wrong. */
-const isRewritten = (body: string) =>
-  allHeadings(parser.parse(body)).some((node) => {
-    const text = textOf(node).trim().toLowerCase();
-    return HEADINGS.some((heading) => heading.toLowerCase() === text);
-  });
-
-/** Every problem with a topic in `PENDING`: the full checks once it's
- * rewritten, else the ones an old-format topic still has to pass. */
-function pendingTopicProblems(topic: TopicSource): string[] {
-  const { title, body } = topic;
-  const problems = structureProblems(topic);
-  if (problems.length === 0) {
-    return ['passes the full checks, so remove it from PENDING'];
-  }
-  if (isRewritten(body)) return [REWRITTEN_WHILE_PENDING, ...problems];
-  return [
-    ...wordBudgetProblems(body, PENDING_WORD_BUDGET, 'pending-topic'),
-    ...titleProblems(title),
-    ...ruleCountProblems(parser.parse(body)),
-  ];
-}
-
-/** Every problem with `topics` (keyed `section/slug`) and with the `pending`
- * list itself, keyed by topic; only the keys with a problem appear. */
+/** Every problem with `topics` (keyed `section/slug`), keyed by topic; only
+ * the keys with a problem appear. */
 function catalogProblems(
   topics: ReadonlyMap<string, TopicSource>,
-  pending: ReadonlySet<string>,
 ): Record<string, string[]> {
-  const missing = [...pending]
-    .filter((key) => !topics.has(key))
-    .map((key) => [key, ['in PENDING, but there is no such topic']] as const);
-  const checked = [...topics].map(
-    ([key, topic]) =>
-      [
-        key,
-        pending.has(key) ? pendingTopicProblems(topic) : structureProblems(topic),
-      ] as const,
-  );
   return Object.fromEntries(
-    [...missing, ...checked].filter(([, problems]) => problems.length > 0),
+    [...topics]
+      .map(([key, topic]) => [key, structureProblems(topic)] as const)
+      .filter(([, problems]) => problems.length > 0),
   );
 }
 
@@ -720,140 +659,22 @@ describe('the topic-structure check itself (compact-catalog-format criteria 2, 3
   });
 });
 
-describe('the PENDING list (compact-catalog-format criterion 5)', () => {
-  /** A topic in the old format: an intro, its own headings, the rule last. */
-  const OLD: TopicSource = {
-    title: 'Caching',
-    body: ['An intro.', '## How it works', SIMPLE_PROSE, RULE_PARAGRAPH].join('\n\n'),
-  };
-  const KEY = 'security/old';
-  const check = (topic: TopicSource, pending: string[]) =>
-    catalogProblems(new Map([[KEY, topic]]), new Set(pending));
-
-  it('passes a pending topic in the old format, and a converted one not listed', () => {
-    const topics = new Map([
-      [KEY, OLD],
-      ['security/new', GOOD],
-    ]);
-    expect(catalogProblems(topics, new Set([KEY]))).toEqual({});
-  });
-
-  it('gives a topic that is not listed the full checks', () => {
-    expect(check(OLD, [])[KEY]).toContainEqual(
+describe('a catalog with a topic off the standard (compact-catalog-format criterion 5)', () => {
+  it('names a topic in the old format, and only that one', () => {
+    const old: TopicSource = {
+      title: 'Caching',
+      body: ['An intro.', '## How it works', SIMPLE_PROSE, RULE_PARAGRAPH].join('\n\n'),
+    };
+    const problems = catalogProblems(
+      new Map([
+        ['security/old', old],
+        ['security/new', GOOD],
+      ]),
+    );
+    expect(Object.keys(problems)).toEqual(['security/old']);
+    expect(problems['security/old']).toContainEqual(
       expect.stringContaining('headings are not the four sections'),
     );
-  });
-
-  it('fails an entry that names no topic, by name', () => {
-    expect(check(OLD, [KEY, 'security/gone'])).toEqual({
-      'security/gone': ['in PENDING, but there is no such topic'],
-    });
-  });
-
-  it('fails an entry whose topic already conforms, by name', () => {
-    expect(check(GOOD, [KEY])).toEqual({
-      [KEY]: ['passes the full checks, so remove it from PENDING'],
-    });
-  });
-
-  it('passes a pending topic of exactly 1,000 words', () => {
-    expect(check(withWords(OLD, SIMPLE_PROSE, 1000), [KEY])).toEqual({});
-  });
-
-  it.each([
-    [
-      '1,001 words',
-      () => withWords(OLD, SIMPLE_PROSE, 1001),
-      '1001 words, over the 1000-word pending-topic budget',
-    ],
-    [
-      'a bad title',
-      () => ({ ...OLD, title: 'What is Caching?' }),
-      'title "What is Caching?" starts "What is"',
-    ],
-    [
-      'no rule of thumb',
-      () => planted(OLD, `\n\n${RULE_PARAGRAPH}`, ''),
-      'no paragraph opening with bold "Rule of thumb."',
-    ],
-    [
-      'two rules of thumb',
-      () => planted(OLD, 'An intro.', RULE_PARAGRAPH),
-      '2 paragraphs open with bold "Rule of thumb.", need exactly 1',
-    ],
-  ])('still fails a pending topic with %s', (_, topic, problem) => {
-    expect(check(topic(), [KEY])).toEqual({ [KEY]: [problem] });
-  });
-
-  // Review decisions, after Stage 4, round 1: a rewrite left on the list with
-  // one mistake in it used to get only the pending checks, and pass.
-  it.each([
-    [
-      '601 words',
-      () => withWords(GOOD, SIMPLE_PROSE, 601),
-      '601 words, over the 600-word catalog budget',
-    ],
-    [
-      '5 "Watch out for" items',
-      () => planted(GOOD, WATCH_LIST, `${WATCH_LIST}\n- One more.\n- And another.`),
-      'the "## Watch out for" list has 5 item(s), need 2 to 4',
-    ],
-    [
-      'one heading renamed',
-      () => planted(GOOD, '## The essentials', '## Essentials'),
-      'headings are not the four sections: missing "## The essentials"; unexpected "## Essentials"',
-    ],
-  ])('gives a pending topic that is already rewritten the full checks: %s', (...args) => {
-    const [, topic, problem] = args;
-    expect(check(topic(), [KEY])).toEqual({ [KEY]: [REWRITTEN_WHILE_PENDING, problem] });
-  });
-
-  // Review decisions, after Stage 4, round 2: a rewrite whose headings are all
-  // in the wrong case, or at the wrong level, used to get only the pending
-  // checks, and pass.
-  const TITLE_CASED = [
-    'The Essentials',
-    'A Simple Example',
-    'A Harder Example',
-    'Watch Out For',
-  ];
-  /** GOOD with its four headings replaced by `headings`, in order. */
-  const reheaded = (headings: string[]) =>
-    HEADINGS.reduce(
-      (topic, heading, i) => planted(topic, `## ${heading}`, headings[i]),
-      GOOD,
-    );
-  it.each<[string, () => TopicSource]>([
-    [
-      'all four headings title-cased',
-      () => reheaded(TITLE_CASED.map((heading) => `## ${heading}`)),
-    ],
-    [
-      'all four headings as H3s',
-      () => reheaded(HEADINGS.map((heading) => `### ${heading}`)),
-    ],
-    ...TITLE_CASED.map((heading): [string, () => TopicSource] => [
-      `only "## ${heading}"`,
-      () => planted(OLD, '## How it works', `## ${heading}`),
-    ]),
-    [
-      'one of the four as an H4 nested in a list item',
-      () => planted(OLD, 'An intro.', 'An intro.\n\n- #### a HARDER example'),
-    ],
-  ])('gives a pending topic with %s the full checks', (_, topic) => {
-    expect(check(topic(), [KEY])[KEY]).toEqual([
-      REWRITTEN_WHILE_PENDING,
-      ...structureProblems(topic()),
-    ]);
-  });
-
-  it('gives a pending topic in the old format only the pending checks', () => {
-    // Over 600 words, none of the four headings, and one of them quoted in a
-    // code block, which is not a heading.
-    const quoting = planted(OLD, 'An intro.', '```md\n## The essentials\n```');
-    const topic = withWords(quoting, SIMPLE_PROSE, 601);
-    expect(structureProblems(topic)).not.toEqual([]);
-    expect(check(topic, [KEY])).toEqual({});
   });
 });
 
@@ -878,8 +699,8 @@ describe('the real topics (compact-catalog-format criterion 6)', () => {
     for (const [key, topic] of topics) expect(topic.body, key).toBeTypeOf('string');
   });
 
-  it('passes every check for every topic, pending ones the checks they still have', () => {
-    expect(catalogProblems(topics, PENDING)).toEqual({});
+  it('passes every check for every topic', () => {
+    expect(catalogProblems(topics)).toEqual({});
   });
 });
 
@@ -887,7 +708,7 @@ describe('the real topics (compact-catalog-format criterion 6)', () => {
 // The content-review eval's CR drafts (docs/specs/eval-fixture-structure-check.md,
 // criteria 1, 2, 3 and 5): every `### CR-` draft in
 // evals/content-review/scenarios.md passes the same rules as a converted topic
-// (docs/specs/compact-catalog-format.md, criterion 6). PENDING never applies.
+// (docs/specs/compact-catalog-format.md, criterion 6).
 // ---------------------------------------------------------------------------
 
 /** The draft's frontmatter checked by `parseTopicMeta`, the contract every
