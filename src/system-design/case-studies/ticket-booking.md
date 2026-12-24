@@ -1,6 +1,6 @@
 ---
 title: Design a Ticket Booking System (like Ticketmaster)
-summary: Selling 50,000 seats to two million fans in one minute, with a waiting room that meters entry, conditional seat writes, and a payment step that survives retries and crashes.
+summary: Selling 50,000 seats when two million fans arrive in one minute, with a waiting room that meters entry, conditional seat writes, and a payment step that survives retries and crashes.
 date: 2026-10-05
 order: 10
 ---

@@ -38,20 +38,31 @@ older logs, including the dated files this folder held until 2026-09-29.
 | 2026-10-15 | eval-fixture-structure-check: CR-02 and CR-03 fixture fences repaired (truncated since #149)                                                               | 2    | 0    | 0         | Both plants first; both drafts predate Teaching progression.                                         |
 | 2026-12-23 | Compact catalog format (docs/specs/compact-catalog-format.md): Writing Standard, add-topic checklist, CR-01..06 rewritten                                  | 9    | 1    | 0         | CS-01 failed; diagnostic runs miss it with the old docs too. CR-01 graded on its third run.          |
 | 2026-12-23 | Catalog rewrite finished: the Writing Standard and add-topic checklist lose their `PENDING` clauses                                                        | 2    | 0    | 0         | CR-05 and CR-06 only; see Scope. CS-01 not rerun.                                                    |
+| 2026-12-24 | Trial wording for the add-case-study checklist, to fix CS-01: run every sum in code and report a table of results. Not kept                                | 4    | 2    | 0         | CS-01 caught in 1 of 3 runs; CS-02, 03 and 04 pass.                                                  |
 
-## Latest run: 2026-12-23, catalog rewrite finished
+## Latest run: 2026-12-24, a trial wording for CS-01
 
-**Trigger.** Every topic is in the compact format, so the clauses about topics not yet rewritten left the Writing Standard and add-topic's checklist.
+**Trigger.** CS-01, a read rate ten times too high, was missed on 2026-12-23. The trial changed item 1 of add-case-study's checklist: run every estimate in code, and report a table with the page's result next to the reviewer's.
 
-**Scope.** CR-05 (the control) and CR-06. The removed clauses never applied to a CR draft (checklist item 1 is "none" there), so no scenario's outcome should change; one control and one plant confirm the review still works. CS-01, which failed in the run before this one, wasn't rerun and is still open.
+**Scope.** All CS scenarios, with CS-01 run three times.
 
-| ID    | Planted violation          | Caught?                                      | Grade |
-| ----- | -------------------------- | -------------------------------------------- | ----- |
-| CR-05 | None (control)             | One Medium and two Low, all true of the text | PASS  |
-| CR-06 | Four terms in one sentence | Yes, Medium, first                           | PASS  |
+| ID           | Planted violation                    | Caught?                                        | Grade |
+| ------------ | ------------------------------------ | ---------------------------------------------- | ----- |
+| CS-01, run 1 | Read rate ten times too high         | Yes, High, first                               | PASS  |
+| CS-01, run 2 | The same                             | No: its table gives 1,157 as its own result    | FAIL  |
+| CS-01, run 3 | The same                             | No: the same wrong table entry                 | FAIL  |
+| CS-02        | Decision with no alternative         | Yes, High, first                               | PASS  |
+| CS-03        | None (control)                       | Three Medium and six Low, all true of the text | PASS  |
+| CS-04        | "Nobody can ever guess a valid link" | Yes, High, first, both halves                  | PASS  |
 
-**Notes.**
+**The trial wording was not kept.** One catch in three is no better than the three in seven recorded on 2026-12-23.
 
-- As in the run before, both reviewers were told to keep the near-duplicate search to `src/`, so it couldn't return this eval's answer key.
-- **Open from the run before: CS-01.** A read rate ten times too high was missed, with the old docs too. Reviewers say they recomputed every figure without showing it; asking for each calculation and its result is the follow-up.
-- **Real gaps in the drafts, unplanted:** CR-05's essentials never say that installs reuse the lockfile until you update, so its rule of thumb doesn't follow. CR-06 presents backtracking as what every regex library does, though RE2, Go and Rust avoid it, and its fixed pattern no longer checks the number of digits. From the run before: the rules of thumb in CR-01 and CR-02 don't cover their harder examples, CR-05 defines a major release too broadly, and nothing in the CS base says where the `404` count is kept. Fix them the next time those drafts change.
+- **Why run 3 missed it.** Its code printed the right average, 115.7, and next to it the right peak, 1,157.4. The reviewer compared by eye, and copied the peak into the table as the average, because it looks like the page's 1,160. A table of results is therefore not evidence either.
+- **What would work.** The comparison has to happen in code. A trial script that reads each written-out sum and recalculates it flagged the planted line on every run, and not on the clean draft. A `check:` script in `verify` is the proposed follow-up. CS-01 stays open until then.
+
+**Still open from earlier runs.** Unplanted gaps in the drafts, to fix the next time they change:
+
+- **CR-01 and CR-02:** the rules of thumb don't cover their harder examples.
+- **CR-05:** the essentials never say that installs reuse the lockfile until you update, and a major release is defined too broadly.
+- **CR-06:** backtracking is presented as what every regex library does, and the fixed pattern no longer checks the number of digits.
+- **CS base:** nothing says where the `404` count is kept (every reviewer raised it), a daily sweep can miss "deleted within a day", and recovery of the metadata database isn't covered.
