@@ -23,26 +23,26 @@ Out of scope: serving ads, fraud detection and budgets.
 
 The obvious design counts during the click. A **click server**, one of many identical servers that answer clicks, looks up the click's impression ID in a table of IDs already seen, inserts it if it's new, and adds one to the row for that ad and minute in the **counts store**, the database that holds the counts. Then it redirects.
 
-For a small network that's fine. Peak is ten times the average ([numbers every engineer should know](/engineering-practices/numbers-every-engineer-should-know)). At a million clicks a day, 1,000,000 ÷ 86,400 s ≈ 12 a second, so peak is 12 × 10 = 120 a second, and one database barely notices. Now run the steps on this network's numbers, and assume one database server handles 50,000 writes a second:
+For a small network that's fine. Peak is ten times the average ([numbers every engineer should know](/engineering-practices/numbers-every-engineer-should-know)). At a million clicks a day, 1,000,000 a day ÷ 86,400 seconds a day ≈ 12 a second, so peak is 12 a second × 10 = 120 a second, and one database barely notices. Now run the steps on this network's numbers, and assume one database server handles 50,000 writes a second:
 
 ```text
 average:
-  1,000,000,000 ÷ 86,400 s ≈ 12,000 a second
+  1,000,000,000 a day ÷ 86,400 s a day ≈ 12,000 a second
 peak:
-  12,000 × 10 = 120,000 a second
+  12,000 a second × 10 = 120,000 a second
 writes at peak (an insert and an update per click):
-  120,000 × 2 = 240,000 a second
+  120,000 a second × 2 = 240,000 a second
 database servers:
-  240,000 ÷ 50,000 ≈ 5
+  240,000 a second ÷ 50,000 a second ≈ 5
 ```
 
 Five servers is affordable. A popular ad is not. Say one ad draws 2% of all clicks, and assume each update holds its row for 2 ms:
 
 ```text
 clicks on that ad at peak:
-  120,000 × 0.02 = 2,400 updates a second
+  120,000 a second × 0.02 = 2,400 updates a second
 one row, one update at a time:
-  1,000 ms ÷ 2 ms = 500 updates a second
+  1 update ÷ 2 ms = 500 updates a second
 ```
 
 That's 2,400 updates arriving where 500 fit, and every click waits in line inside its 20 ms budget. Worse, a timed-out update leaves you guessing: retry it and the click may count twice, skip it and the click may vanish.
@@ -63,11 +63,11 @@ The last path is for billing. A second reader, the archiver, copies every event 
 
 These size the click servers, the queue, the aggregators and the counts store. Peak is ten times the average, and figures are rounded.
 
-- **Clicks:** about 120,000 a second at peak, with capacity for 200,000. 1,000,000,000 ÷ 86,400 s ≈ 12,000 a second on average, and 12,000 × 10 = 120,000.
-- **Queue:** 30 MB a second at peak, 250 GB a day. Assume a 250-byte event: 120,000 × 250 B = 30 MB a second, and 1,000,000,000 × 250 B = 250 GB.
-- **Aggregators:** 10 processes over the 32 partitions. Assume one handles 20,000 events a second; sized for the 200,000 capacity, 200,000 ÷ 20,000 = 10.
-- **Click-ID memory:** 20.7 GB across the cluster, about 650 MB per partition. An hour at peak holds 120,000 × 3,600 s = 432 million click IDs; assume 48 bytes each, so 432,000,000 × 48 B ≈ 20.7 GB, and 20.7 GB ÷ 32 ≈ 650 MB.
-- **Counts store:** 33,000 row writes a second at peak. Assume 500,000 ads are clicked in the peak minute and each 15-second write covers one row per ad: 500,000 ÷ 15 s ≈ 33,000.
+- **Clicks:** about 120,000 a second at peak, with capacity for 200,000. 1,000,000,000 a day ÷ 86,400 seconds a day ≈ 12,000 a second on average, and 12,000 a second × 10 = 120,000 a second.
+- **Queue:** 30 MB a second at peak, 250 GB a day. Assume a 250-byte event: 120,000 a second × 250 B = 30 MB a second, and 1,000,000,000 a day × 250 B = 250 GB a day.
+- **Aggregators:** 10 processes over the 32 partitions. Assume one handles 20,000 events a second; sized for the 200,000 capacity, 200,000 a second ÷ 20,000 a second = 10.
+- **Click-ID memory:** 20.7 GB across the cluster, about 650 MB per partition. An hour at peak holds 120,000 a second × 3,600 s = 432 million click IDs; assume 48 bytes each, so 432,000,000 × 48 B ≈ 20.7 GB, and 20.7 GB ÷ 32 ≈ 650 MB.
+- **Counts store:** 33,000 row writes a second at peak. Assume 500,000 ads are clicked in the peak minute and each 15-second write covers one row per ad: 500,000 rows ÷ 15 s ≈ 33,000 a second.
 
 The click-ID memory drives the first decision, and the counts store's writes shape the second.
 
@@ -108,10 +108,10 @@ Duplicates come from three places: a visitor's double-click, a click server retr
 So each aggregator needs only to remember the IDs it has seen. The cheap way is a **Bloom filter**, a bit array that answers "possibly seen" or "definitely not" in fixed memory. At a 1% false-positive rate it needs about 9.6 bits an ID:
 
 ```text
-filter: 432,000,000 × 9.6 bits ÷ 8 ≈ 520 MB
+filter: 432,000,000 × 9.6 bits ÷ 8 bits a byte ≈ 520 MB
 exact set: 432,000,000 × 48 B ≈ 20.7 GB
 20.7 GB ÷ 520 MB ≈ 40 times more
-real clicks discarded: 120,000 × 1% = 1,200 a second
+real clicks discarded: 120,000 a second × 1% = 1,200 a second
 ```
 
 Forty times less memory, but "possibly seen" is wrong for up to 1% of new clicks, and each one is discarded as a repeat. The daily recount would repair the bill, yet dashboards would run low all day. 20.7 GB is affordable, so each aggregator keeps the last hour's click IDs exactly, in its own local store, and a lookup never leaves the process. Retries arrive within minutes, so an hour catches nearly all of them; the daily recount removes a repeat that comes later.
@@ -149,8 +149,8 @@ Making the stream final would mean keeping every minute open for the 24-hour rul
 
 ```text
 open minutes now: 60
-open minutes for a day: 24 × 60 = 1,440
-state: 1,440 ÷ 60 = 24 times larger
+open minutes for a day: 24 hours × 60 minutes an hour = 1,440 minutes
+state: 1,440 minutes ÷ 60 minutes = 24 times larger
 ```
 
 And billing would rest on one pipeline nothing checks. So after 04:00 UTC the daily **batch** job, a program run on a schedule over a whole day of data, reads the archive, applies the full 24-hour rule, and writes final rows with a version above any stream version. Billing reads only those; a spool that outlives the cutoff isn't billed.
@@ -161,7 +161,7 @@ The price is two pipelines and two copies of the counting rules. Both share one 
 
 ## Likely follow-ups
 
-- **How is the top 100 built?** Each aggregator keeps exact sums per window and publishes its top 100 every 15 seconds. The answer merges the 32 lists, summing a split ad's parts. The state is about 1 GB: 500,000 ads × 60 minutes × 32 bytes ≈ 960 MB.
+- **How is the top 100 built?** Each aggregator keeps exact sums per window and publishes its top 100 every 15 seconds. The answer merges the 32 lists, summing a split ad's parts. The state is about 1 GB: 500,000 ads × 60 one-minute counts × 32 bytes ≈ 960 MB.
 - **What if one ad takes a large share of clicks?** Routing by `ad_id` puts it on one partition. Past 2% of clicks, 2,400 a second at peak, the click server sets its `sub_key` to a hash of the click ID mod 4, which the routing hash includes, so the ad spreads over up to four partitions (two `sub_key`s can land on the same one) at about 600 a second per `sub_key`. A repeat has the same click ID, so it still meets its first copy. Each sub-row keeps one writer, and reads sum the four.
 - **What if the click servers can't reach the queue?** A click server spools to local disk, redirects anyway, and forwards later as late events. A spool that outlives the 04:00 cutoff isn't billed.
 - **What if aggregators fall behind?** The backlog waits in the queue, which keeps seven days; dashboards go stale, and nothing within those days is lost. Add processes, up to 32.

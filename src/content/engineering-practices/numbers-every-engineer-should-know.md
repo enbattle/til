@@ -30,9 +30,9 @@ For traffic, a day has 86,400 seconds, and the busiest moments often reach about
 Each user opens the app 5 times a day, with one request each time:
 
 ```text
-a day      1,000,000 × 5       = 5,000,000 requests
-average    5,000,000 ÷ 86,400  ≈ 58 a second
-peak       58 × 10             ≈ 580 a second
+a day      1,000,000 users × 5 a day        = 5,000,000 requests a day
+average    5,000,000 a day ÷ 86,400 s a day ≈ 58 a second
+peak       58 a second × 10                 ≈ 580 a second
 ```
 
 One server can often answer thousands of simple requests a second from a cache, but only hundreds to a few thousand if each needs real database work. 580 is close enough to those figures to measure.
@@ -62,5 +62,5 @@ Even perfect hardware misses 100 ms. So move the data closer, or fetch everythin
 ## Watch out for
 
 - **Sizing for the average.** Servers fail at the peak. Use your own traffic data as soon as you have some.
-- **Round trips inside a loop.** 100 queries at 0.5 ms each add 100 × 0.5 = 50 ms. Fetch the rows together (see [The N+1 Query Problem](/systems-and-infrastructure/n-plus-one-queries)).
+- **Round trips inside a loop.** 100 queries at 0.5 ms each add 100 × 0.5 ms = 50 ms. Fetch the rows together (see [The N+1 Query Problem](/systems-and-infrastructure/n-plus-one-queries)).
 - **Trusting the digits.** These are good to about a factor of ten. They can rule a design out, but they can't prove it's fast enough.

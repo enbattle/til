@@ -30,7 +30,7 @@ const SENTENCE_BLOCKS = new Set(['paragraph', 'listItem', 'heading', 'tableCell'
 const UNREAD = new Set(['code', 'html', 'definition', 'image', 'imageReference']);
 
 /** `text` with its frontmatter blanked out, line numbers kept. */
-function withoutFrontmatter(text) {
+export function withoutFrontmatter(text) {
   const match = /^---\r?\n[\s\S]*?\r?\n---(?=\r?\n|$)/.exec(text);
   return match ? match[0].replace(/[^\n]/g, '') + text.slice(match[0].length) : text;
 }

@@ -35,15 +35,15 @@ Size this design. Assume a 3,000-token prompt (1,000 of system prompt, the instr
 
 ```text
 turns a second, average:
-  200,000,000 ÷ 86,400 s ≈ 2,300
+  200,000,000 a day ÷ 86,400 s a day ≈ 2,300 a second
 peak, 3 times average:
-  2,300 × 3 = 6,900, call it 7,000
+  2,300 a second × 3 = 6,900 a second, call it 7,000
 one turn on one replica:
-  prefill: 3,000 ÷ 40,000 = 0.075 s
+  prefill: 3,000 tokens ÷ 40,000 a second = 0.075 s
   decode:  400 × 0.02 s = 8 s
   total:   8.075 s
 replica-seconds needed each second:
-  7,000 × 8.075 ≈ 56,500
+  7,000 a second × 8.075 s ≈ 56,500
 replicas, at 70%:
   56,500 ÷ 0.7 ≈ 80,750
 GPUs:
@@ -74,21 +74,21 @@ These size the replicas, the memory on each and the conversation store. A day is
   prefill reads per turn:
     100 new + 1,900 × 0.5 = 1,050 tokens
   prefill time:
-    1,050 ÷ 40,000 = 0.026 s
+    1,050 tokens ÷ 40,000 a second = 0.026 s
   decode time:
-    400 ÷ 3,000 = 0.133 s
+    400 tokens ÷ 3,000 a second = 0.133 s
   busy per turn:
-    0.026 + 0.133 = 0.16 replica-seconds
+    0.026 s + 0.133 s = 0.16 replica-seconds
   busy at peak:
-    7,000 × 0.16 = 1,120
+    7,000 a second × 0.16 s = 1,120
   replicas, at 70%:
     1,120 ÷ 0.7 = 1,600
   GPUs:
     1,600 × 8 = 12,800
   ```
 
-- **KV cache:** 400 GB per replica. Each GPU has 80 GB, so 8 × 80 = 640 GB; less 140 GB of weights and 100 GB of working space leaves 400 GB. At an assumed 320 KB a token, a 3,400-token conversation (3,000 prompt and 400 reply) takes 3,400 × 320 KB ≈ 1.09 GB.
-- **Conversation store:** about 180 TB a year and 28,000 writes a second at peak. 200 million turns × 2.5 KB = 500 GB a day, × 365 ≈ 182 TB. Four rows are written a turn: 7,000 × 4 = 28,000.
+- **KV cache:** 400 GB per replica. Each GPU has 80 GB, so 8 × 80 GB = 640 GB; less 140 GB of weights and 100 GB of working space leaves 400 GB. At an assumed 320 KB a token, a 3,400-token conversation (3,000 prompt and 400 reply) takes 3,400 × 320 KB ≈ 1.09 GB.
+- **Conversation store:** about 180 TB a year and 28,000 writes a second at peak. 200 million turns a day × 2.5 KB = 500 GB a day, × 365 days a year ≈ 182 TB a year. Four rows are written a turn: 7,000 turns a second × 4 = 28,000 a second.
 
 Next, how a client talks to the service and what the store holds.
 
@@ -123,17 +123,17 @@ Start simple ran one reply at a time and needed about 80,750 replicas, because e
 
 ```text
 alone:        1 token ÷ 0.02 s = 50 tokens a second
-batch of 100: 100 ÷ 0.033 ≈ 3,000 tokens a second
-throughput:   3,000 ÷ 50 = 60 times
-step time:    33 ÷ 20 = 1.65 times
-one reply:    1 ÷ 0.033 ≈ 30 tokens a second
+batch of 100: 100 tokens ÷ 0.033 s ≈ 3,000 tokens a second
+throughput:   3,000 a second ÷ 50 a second = 60 times
+step time:    33 ms ÷ 20 ms = 1.65 times
+one reply:    1 token ÷ 0.033 s ≈ 30 tokens a second
 ```
 
-That's sixty times the throughput for under twice the step time ([latency vs. throughput](/systems-and-infrastructure/latency-vs-throughput)), and 30 tokens a second clears the 20 required. A 400-token reply takes 400 ÷ 30 ≈ 13 seconds, so you stream it.
+That's sixty times the throughput for under twice the step time ([latency vs. throughput](/systems-and-infrastructure/latency-vs-throughput)), and 30 tokens a second clears the 20 required. A 400-token reply takes 400 tokens ÷ 30 a second ≈ 13 seconds, so you stream it.
 
-Waiting for a whole batch to finish would make short replies wait behind long ones. **Continuous batching** rebuilds the batch every step, so finished replies leave and waiting ones join. A joining prefill runs inside a step and stalls everyone in the batch. A 3,000-token one adds 3,000 ÷ 40,000 = 75 ms, so that step takes 33 + 75 = 108 ms, over the 100 ms limit, and a prompt of the 8,000-token maximum adds 200 ms. So feed it in 512-token chunks, each 512 ÷ 40,000 ≈ 13 ms, which makes a step 33 + 13 = 46 ms, under the limit.
+Waiting for a whole batch to finish would make short replies wait behind long ones. **Continuous batching** rebuilds the batch every step, so finished replies leave and waiting ones join. A joining prefill runs inside a step and stalls everyone in the batch. A 3,000-token one adds 3,000 tokens ÷ 40,000 a second = 75 ms, so that step takes 33 ms + 75 ms = 108 ms, over the 100 ms limit, and a prompt of the 8,000-token maximum adds 200 ms. So feed it in 512-token chunks, each 512 tokens ÷ 40,000 a second ≈ 13 ms, which makes a step 33 ms + 13 ms = 46 ms, under the limit.
 
-Why not separate prefill and decode replicas, so decode is never interrupted? It works, but chunking already meets the 100 ms target with one pool of replicas, so a second fleet to size, plus a step that moves each prompt's cache between machines, buys nothing here. We'd switch if prompts grew so long that chunking couldn't keep pauses under the limit. The price of chunking is slower steps while a prefill is joining, a token rate of 1 ÷ 0.046 ≈ 22 a second, close to the 20 floor.
+Why not separate prefill and decode replicas, so decode is never interrupted? It works, but chunking already meets the 100 ms target with one pool of replicas, so a second fleet to size, plus a step that moves each prompt's cache between machines, buys nothing here. We'd switch if prompts grew so long that chunking couldn't keep pauses under the limit. The price of chunking is slower steps while a prefill is joining, a token rate of 1 token ÷ 0.046 s ≈ 22 a second, close to the 20 floor.
 
 **Rule of thumb.** Share a per-step fixed cost across as many requests as the latency target allows.
 
@@ -142,20 +142,20 @@ Why not separate prefill and decode replicas, so decode is never interrupted? It
 The simpler way is to send each request to the least loaded replica. It balances best, but a conversation's earlier tokens sit in one replica's cache, and the next turn finds them there 1 time in 1,600. Without them, a prefill reads 100 + 1,900 = 2,000 tokens:
 
 ```text
-prefill: 2,000 ÷ 40,000 = 0.05 s
-busy per turn: 0.05 + 0.1333 = 0.1833 replica-seconds
-peak: 7,000 × 0.1833 ≈ 1,283 busy
+prefill: 2,000 tokens ÷ 40,000 a second = 0.05 s
+busy per turn: 0.05 s + 0.1333 s = 0.1833 replica-seconds
+peak: 7,000 a second × 0.1833 s ≈ 1,283 busy
 replicas, at 70%: 1,283 ÷ 0.7 ≈ 1,830
 extra: 1,830 − 1,600 ≈ 230
 ```
 
-So instead, hash `conversation_id` onto a ring of replicas ([consistent hashing](/systems-and-infrastructure/consistent-hashing)), which keeps a conversation on one. The cache then lingers. Of its 400 GB, 100 replies in progress take 100 × 1.09 = 109 GB:
+So instead, hash `conversation_id` onto a ring of replicas ([consistent hashing](/systems-and-infrastructure/consistent-hashing)), which keeps a conversation on one. The cache then lingers. Of its 400 GB, 100 replies in progress take 100 × 1.09 GB = 109 GB:
 
 ```text
-left for old conversations: 400 − 109 = 291 GB
-conversations held: 291 ÷ 1.09 ≈ 267
-turns finished a second: 7,000 ÷ 1,600 ≈ 4.4
-a prefix survives: 267 ÷ 4.4 ≈ 61 s
+left for old conversations: 400 GB − 109 GB = 291 GB
+conversations held: 291 GB ÷ 1.09 GB ≈ 267
+turns finished per replica: 7,000 a second ÷ 1,600 ≈ 4.4 a second
+a prefix survives: 267 turns ÷ 4.4 a second ≈ 61 s
 ```
 
 Assume half of follow-ups arrive within that minute: that's the 50% behind 1,600 replicas. To limit imbalance, a replica above 1.25 times average load passes the request to the next on the ring, and takes that miss.
@@ -164,11 +164,11 @@ Assume half of follow-ups arrive within that minute: that's the 50% behind 1,600
 
 ## Decision: refuse early with a bounded queue
 
-The simpler answer is to add GPUs when load rises. Assume a spike of 10 times average, and that a new replica loads its 140 GB of weights at 10 GB a second: 140 ÷ 10 = 14 s. For those 14 s it serves nothing, while 23,000 turns a second arrive. Running at 70%, the fleet can absorb about 7,000 ÷ 0.7 = 10,000, so the other 13,000 a second wait past the 2-second first-token target. Getting the GPUs at all is often a longer delay. Planning for that peak instead of 3 times average means about 5,300 replicas, not 1,600:
+The simpler answer is to add GPUs when load rises. Assume a spike of 10 times average, and that a new replica loads its 140 GB of weights at 10 GB a second: 140 GB ÷ 10 GB a second = 14 s. For those 14 s it serves nothing, while 23,000 turns a second arrive. Running at 70%, the fleet can absorb about 7,000 a second ÷ 0.7 = 10,000 a second, so the other 13,000 a second wait past the 2-second first-token target. Getting the GPUs at all is often a longer delay. Planning for that peak instead of 3 times average means about 5,300 replicas, not 1,600:
 
 ```text
-peak at 10 times: 2,300 × 10 = 23,000 turns a second
-busy: 23,000 × 0.16 = 3,680
+peak at 10 times: 2,300 a second × 10 = 23,000 turns a second
+busy: 23,000 a second × 0.16 s = 3,680
 replicas, at 70%: 3,680 ÷ 0.7 ≈ 5,300
 ```
 

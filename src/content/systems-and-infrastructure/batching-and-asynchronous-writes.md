@@ -19,8 +19,8 @@ To spare the user that wait, reply as soon as the write is safely in a [queue](/
 Send a batch when it has 500 views, or when 100 ms have passed, whichever comes first:
 
 ```text
-views in 100 ms     2,000 × 0.1 = 200, so the timer goes first
-batches a second    1,000 ÷ 100 = 10, instead of 2,000 writes
+views in 100 ms     2,000 a second × 0.1 s = 200, so the timer goes first
+batches a second    1,000 ms ÷ 100 ms = 10, instead of 2,000 writes
 ```
 
 ```sql

@@ -39,7 +39,7 @@ Your shop also has live chat, and one server holds 30,000 open connections. It r
 Sharing one result is no help here, because every browser needs its own connection. So spread them out. Each browser waits a random time of up to 60 seconds:
 
 ```text
-30,000 ÷ 60 = 500 a second, half of what the server can handle
+30,000 ÷ 60 seconds = 500 a second, half of what the server can handle
 ```
 
 If an attempt still fails, the browser waits longer before the next one, again at random (see [Exponential Backoff and Jitter](/systems-and-infrastructure/exponential-backoff)).

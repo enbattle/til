@@ -45,7 +45,7 @@ Then you add a step that saves each upload in the database, and it hardly gets a
 
 ## Watch out for
 
-- **A line that keeps growing.** If 50 jobs arrive each second and you finish 40, there are 10 × 60 = 600 waiting after a minute. Add workers if they're the limit. If not, slow the senders down (see [Backpressure](/systems-and-infrastructure/backpressure)).
+- **A line that keeps growing.** If 50 jobs arrive each second and you finish 40, there are 10 a second × 60 seconds = 600 waiting after a minute. Add workers if they're the limit. If not, slow the senders down (see [Backpressure](/systems-and-infrastructure/backpressure)).
 - **Slow jobs blocking quick ones.** Eight ten-minute exports would hold up every photo. Give slow jobs their own pool and a time limit.
 - **Workers stopped halfway.** A new release can kill a worker in the middle of a job. Let it finish first, or have the job go back in line, and make sure running it twice does no harm (see [Idempotency](/systems-and-infrastructure/idempotency)).
 - **Watching only the CPU.** Workers that mostly wait can be far behind while the CPU looks idle. Watch the age of the oldest job.

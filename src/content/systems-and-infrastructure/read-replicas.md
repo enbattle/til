@@ -21,9 +21,9 @@ Replicas don't help with writes, because every replica has to apply every write 
 The photo app adds five replicas and sends all photo views to them:
 
 ```text
-                 reads a second       writes a second
-primary          0                    200
-each replica     20,000 ÷ 5 = 4,000   200
+                 reads                                   writes
+primary          0                                       200 a second
+each replica     20,000 a second ÷ 5 = 4,000 a second    200 a second
 ```
 
 The database doesn't do this routing for you. Typically the application keeps two connections, one to the primary and one to the replicas, and picks one for each query.

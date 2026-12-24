@@ -30,7 +30,7 @@ def set_price(mug_id, new_price):
     cache.delete(f"price:{mug_id}")
 ```
 
-At 1,000 views a second, a TTL of 300 seconds means one database read where there were 1,000 × 300 = 300,000. If someone changes the price directly in the database, skipping `set_price`, shoppers see the old one for at most 5 minutes.
+At 1,000 views a second, a TTL of 300 seconds means one database read where there were 1,000 a second × 300 seconds = 300,000. If someone changes the price directly in the database, skipping `set_price`, shoppers see the old one for at most 5 minutes.
 
 The payment step should still read the price from the database. There, even a few seconds out of date is too long.
 

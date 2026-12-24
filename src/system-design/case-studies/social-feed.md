@@ -29,13 +29,13 @@ For a small app, that's fine. Say it has 10,000 daily users, each opening the fe
 
 ```text
 feed requests a day:
-  10,000 users × 10 = 100,000
+  10,000 users × 10 a day = 100,000 a day
 average:
-  100,000 ÷ 86,400 s ≈ 1.2 a second
+  100,000 a day ÷ 86,400 s a day ≈ 1.2 a second
 peak:
-  1.2 × 10 = 12 a second
+  1.2 a second × 10 = 12 a second
 lookups at peak:
-  12 × 200 followees
+  12 a second × 200 followees
   = 2,400 a second
 ```
 
@@ -43,18 +43,18 @@ One database handles that easily. Now run the same steps on this app's numbers, 
 
 ```text
 feed requests a day:
-  500,000,000 users × 10
-  = 5,000,000,000
+  500,000,000 users × 10 a day
+  = 5,000,000,000 a day
 average:
-  5,000,000,000 ÷ 86,400 s
+  5,000,000,000 a day ÷ 86,400 s a day
   ≈ 58,000 a second
 peak:
-  58,000 × 10 = 580,000 a second
+  58,000 a second × 10 = 580,000 a second
 lookups at peak:
-  580,000 × 200 followees
+  580,000 a second × 200 followees
   = 116,000,000 a second
 servers to gather:
-  116,000,000 ÷ 50,000 ≈ 2,300
+  116,000,000 a second ÷ 50,000 a second ≈ 2,300
 
 a lookup is slower than its p99
 1 time in 100, so per feed request:
@@ -87,10 +87,10 @@ To read, an app server takes the viewer's timeline from the timeline cache. The 
 These size the app servers, the workers, the timeline cache and the post store's busiest row, one hot post's like count. A day is 86,400 seconds, and peak is ten times the average.
 
 - **App servers:** about 580,000 timeline reads a second at peak, one per feed request, as worked out in "Start simple".
-- **Delivery workers:** about 220,000 timeline inserts a second on average if only ordinary accounts push. Each follow has one follower and one followee, so 1 billion users × 190 ordinary follows = 190 billion follows, spread over about 1 billion ordinary accounts, gives each about 190 followers. Then 100 million posts × 190 = 19 billion inserts a day, and 19 billion ÷ 86,400 ≈ 220,000 a second.
-- **Workers, pushing everything:** about 451,000 inserts a second on average, 4.5 million at peak. The large accounts add 10,000 × 2 posts × 1 million followers = 20 billion inserts a day; 19 + 20 = 39 billion, 39 billion ÷ 86,400 ≈ 451,000 a second, and 451,000 × 10 ≈ 4.5 million at peak. Their 20,000 posts are 0.02% of the 100 million, yet cause over half the inserts.
+- **Delivery workers:** about 220,000 timeline inserts a second on average if only ordinary accounts push. Each follow has one follower and one followee, so 1 billion users × 190 ordinary follows = 190 billion follows, spread over about 1 billion ordinary accounts, gives each about 190 followers. Then 100 million posts a day × 190 = 19 billion inserts a day, and 19 billion a day ÷ 86,400 seconds a day ≈ 220,000 a second.
+- **Workers, pushing everything:** about 451,000 inserts a second on average, 4.5 million at peak. The large accounts add 10,000 × 2 posts a day × 1 million followers = 20 billion inserts a day; 19 billion a day + 20 billion a day = 39 billion a day. That is 39 billion a day ÷ 86,400 seconds a day ≈ 451,000 a second, and 451,000 a second × 10 ≈ 4.5 million a second at peak. Their 20,000 posts are 0.02% of the 100 million, yet cause over half the inserts.
 - **Timeline cache:** about 8 TB of entries. 1 billion users × 500 entries × 16 bytes = 8 TB. With the second copy of each shard, 8 TB × 2 = 16 TB, so plan about 20 TB with overhead.
-- **Post store, one hot post:** about 1,400 likes a second. If 10% of the largest account's 50 million followers like a post within an hour, that's 5 million likes, and 5,000,000 ÷ 3,600 ≈ 1,400 a second.
+- **Post store, one hot post:** about 1,400 likes a second. If 10% of the largest account's 50 million followers like a post within an hour, that's 5 million likes, and 5,000,000 likes ÷ 3,600 seconds ≈ 1,400 a second.
 
 The lopsided third line drives the first decision; the last drives the third.
 
@@ -124,7 +124,7 @@ That's the shape. Now for the 50-million-follower account.
 
 ## Decision: push for ordinary accounts, pull for celebrities
 
-The simpler design pushes every post, one path for everyone. Here, a post from the 50-million-follower account is 50 million inserts. Even a fleet sized to push everything at peak, 4.5 million inserts a second, needs 50,000,000 ÷ 4,500,000 ≈ 11 seconds for that one post, and ordinary posts queued behind it miss their 5-second target.
+The simpler design pushes every post, one path for everyone. Here, a post from the 50-million-follower account is 50 million inserts. Even a fleet sized to push everything at peak, 4.5 million inserts a second, needs 50,000,000 inserts ÷ 4,500,000 a second ≈ 11 seconds for that one post, and ordinary posts queued behind it miss their 5-second target.
 
 So split the accounts. One with over 100,000 followers is a **celebrity**, and its posts aren't pushed. A celebrity post is only appended to `author_posts`, the author's own list in the post store, as every post is, and published back to the queue for every app server. Each app server keeps the newest 100 IDs of all 10,000 celebrities in memory: 10,000 × 100 IDs × 8 bytes = 8 MB. A read merges the viewer's timeline with the lists of the roughly 10 celebrities they follow.
 
@@ -142,14 +142,14 @@ It breaks on machine count, because this store is sized by its write rate, not i
 
 ```text
 inserts at peak (ordinary accounts):
-  220,000 × 10 = 2,200,000 a second
+  220,000 a second × 10 = 2,200,000 a second
 writes, two copies:
-  2,200,000 × 2
+  2,200,000 a second × 2
   = 4,400,000 a second
 servers for writes:
-  4,400,000 ÷ 50,000 = 88
+  4,400,000 a second ÷ 50,000 a second = 88
 servers for reads (one copy each):
-  580,000 ÷ 50,000 ≈ 12
+  580,000 a second ÷ 50,000 a second ≈ 12
 total:
   88 + 12 = 100 servers
 bytes, two copies:
@@ -163,7 +163,7 @@ That's about 100 servers for data eight disks could hold. Memory is sized by byt
 machines:
   20,000 GB ÷ 256 GB ≈ 80
 operations each, two copies:
-  (2,200,000 × 2 + 580,000) ÷ 80
+  (2,200,000 a second × 2 + 580,000 a second) ÷ 80
   ≈ 62,000 a second
 ```
 
@@ -175,9 +175,9 @@ Memory still costs far more per byte, and a shard loses its timelines if both of
 
 ## Decision: count likes through a queue
 
-The `likes` rows spread across shards by user, but a post's total doesn't spread: every like adds one to the same counter row. Assume each update locks that row for about 2 ms while the database saves it for good. Then one row takes at most 1,000 ÷ 2 = 500 updates a second, and the hot post sends 1,400, so the rest wait in line.
+The `likes` rows spread across shards by user, but a post's total doesn't spread: every like adds one to the same counter row. Assume each update locks that row for about 2 ms while the database saves it for good. Then one row takes at most 1 update ÷ 2 ms = 500 updates a second, and the hot post sends 1,400, so the rest wait in line.
 
-The fix a reader would suggest is a **sharded counter**: spread the post's count over 20 rows, so each takes 1,400 ÷ 20 = 70 updates a second, and counts stay current. But a read sums 20 rows, and each post needs its own row count, tuned to its traffic.
+The fix a reader would suggest is a **sharded counter**: spread the post's count over 20 rows, so each takes 1,400 a second ÷ 20 = 70 updates a second, and counts stay current. But a read sums 20 rows, and each post needs its own row count, tuned to its traffic.
 
 Here, the app server records the like and an event together, and the queue sends each post's events to the one worker that owns it. Once a second, that worker writes one increment, such as "+1,387", so a hot post costs one write a second ([batching](/systems-and-infrastructure/batching-and-asynchronous-writes)). The queue needs no tuning. Its cost is a count up to a second or so behind, which the requirements already allow.
 

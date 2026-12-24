@@ -20,9 +20,9 @@ A server that passes requests between a client and the server it wants is a **pr
 On sale day the shop gets 5,000 requests a second, and one server handles 500:
 
 ```text
-servers needed      5,000 ÷ 500 = 10
+servers needed      5,000 a second ÷ 500 a second = 10
 with 2 spares       12 servers
-after one crashes   11 × 500 = 5,500 a second, still enough
+after one crashes   11 × 500 a second = 5,500 a second, still enough
 ```
 
 The load balancer hands requests to the servers in turn, which is called **round robin**. Every few seconds it also asks each server for a small page such as `/health`. A server that fails this **health check** a few times in a row gets no more requests until it passes again.

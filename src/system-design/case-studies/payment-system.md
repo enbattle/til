@@ -27,22 +27,22 @@ For a small app, that's fine. Say it has 100,000 movements a day, and peak traff
 
 ```text
 average:
-  100,000 ÷ 86,400 s ≈ 1.2 a second
+  100,000 a day ÷ 86,400 s a day ≈ 1.2 a second
 peak:
-  1.2 × 10 = 12 a second
+  1.2 a second × 10 = 12 a second
 ```
 
 One database handles that easily. Now run the same steps on this app's 50 million a day, assuming one database server handles 5,000 transactions a second:
 
 ```text
 average:
-  50,000,000 ÷ 86,400 s ≈ 580 a second
+  50,000,000 a day ÷ 86,400 s a day ≈ 580 a second
 peak:
-  580 × 10 = 5,800 a second
+  580 a second × 10 = 5,800 a second
 one server:
-  5,800 ÷ 5,000 = 1.16
+  5,800 a second ÷ 5,000 a second = 1.16
 at half load, to leave room:
-  5,800 ÷ 2,500 ≈ 2.3, so 3 servers
+  5,800 a second ÷ 2,500 a second ≈ 2.3, so 3 servers
 ```
 
 That counts one transaction per movement, and the real count is higher, but it already shows one database can't take the load. So split the accounts across several databases, each called a **shard** and holding some of the accounts ([sharding](/systems-and-infrastructure/partitioning-vs-sharding)).
@@ -67,11 +67,11 @@ That is every part. Now to size them.
 
 These size the payment service, the ledger shards and the storage they hold. A day is 86,400 seconds, peak is ten times the average, and figures are rounded.
 
-- **Payment service:** about 5,800 movements a second at peak: 50,000,000 ÷ 86,400 ≈ 580 on average, × 10 = 5,800, as in "Start simple".
-- **Ledger transactions:** about 22,800 a second at peak. A card payment or top-up takes 3 (record it as authorizing, as authorized, then as captured with its entries) plus 2 for its webhooks, so 5. A wallet payment or transfer takes 1, plus 2 more steps when the two accounts are on different shards. Assume accounts are placed by a hash of `account_id`, which spreads them evenly over the 16 shards. Two accounts then share a shard 1 time in 16, so they differ 15 times in 16, and 1 + 2 × 15/16 = 2.875. Then (20 million + 5 million) × 5 = 125 million and (15 million + 10 million) × 2.875 ≈ 72 million, which is 197 million a day. 197 million ÷ 86,400 ≈ 2,280, and × 10 ≈ 22,800.
-- **Shards:** 16, each about 1,425 transactions a second at peak: 22,800 ÷ 16. Assume a shard's main copy handles 5,000 a second, planned at half, 2,500. Then 22,800 ÷ 2,500 ≈ 9.1, and 16 leaves headroom.
-- **Storage:** about 71 GB a day. Assume 3.6 entries a movement: 50 million × 3.6 = 180 million entries × 200 bytes = 36 GB. Add 50 million payment rows × 400 bytes = 20 GB, and 50 million webhooks (2 for each of the 25 million card payments and top-ups) × 300 bytes = 15 GB. 36 + 20 + 15 = 71.
-- **Fee account:** about 4,000 credits a second at peak. Our fee account collects 2% of every payment to a merchant: (20 million card + 15 million wallet) = 35 million a day ÷ 86,400 ≈ 405, × 10 ≈ 4,000. An update locks its row, so others wait until it commits, and one row manages about 500 updates a second, assuming 2 ms to commit: 1,000 ms ÷ 2 ms = 500.
+- **Payment service:** about 5,800 movements a second at peak: 50,000,000 a day ÷ 86,400 seconds a day ≈ 580 a second on average, × 10 = 5,800 a second, as in "Start simple".
+- **Ledger transactions:** about 22,800 a second at peak. A card payment or top-up takes 3 (record it as authorizing, as authorized, then as captured with its entries) plus 2 for its webhooks, so 5. A wallet payment or transfer takes 1, plus 2 more steps when the two accounts are on different shards. Assume accounts are placed by a hash of `account_id`, which spreads them evenly over the 16 shards. Two accounts then share a shard 1 time in 16, so they differ 15 times in 16, and 1 + 2 × 15/16 = 2.875. Then (20 million a day + 5 million a day) × 5 = 125 million a day and (15 million a day + 10 million a day) × 2.875 ≈ 72 million a day, which is 197 million a day. 197 million a day ÷ 86,400 seconds a day ≈ 2,280 a second, and × 10 ≈ 22,800 a second.
+- **Shards:** 16, each about 1,425 transactions a second at peak: 22,800 a second ÷ 16. Assume a shard's main copy handles 5,000 a second, planned at half, 2,500. Then 22,800 a second ÷ 2,500 a second ≈ 9.1, and 16 leaves headroom.
+- **Storage:** about 71 GB a day. Assume 3.6 entries a movement: 50 million a day × 3.6 = 180 million entries a day × 200 bytes = 36 GB a day. Add 50 million payment rows a day × 400 bytes = 20 GB a day, and, with 2 webhooks for each of the 25 million card payments and top-ups, 50 million webhooks a day × 300 bytes = 15 GB a day. 36 GB + 20 GB + 15 GB = 71 GB.
+- **Fee account:** about 4,000 credits a second at peak. Our fee account collects 2% of every payment to a merchant: 20 million card payments a day + 15 million wallet payments a day = 35 million a day ÷ 86,400 seconds a day ≈ 405 a second, × 10 ≈ 4,000 a second. An update locks its row, so others wait until it commits, and one row manages about 500 updates a second, assuming 2 ms to commit: 1 update ÷ 2 ms = 500 a second.
 
 The last figure drives the first decision.
 
@@ -111,7 +111,8 @@ The simpler design calls the processor to **authorize** the card: the bank sets 
 
 ```text
 payments in doubt a day:
-  25,000,000 card payments and top-ups ÷ 1,000 = 25,000
+  25,000,000 card payments and top-ups a day
+  ÷ 1,000 = 25,000 a day
 ```
 
 Each blind retry could charge a card twice, 25,000 times a day. Asking the processor first whether the payment exists is no cure: a request still in flight may not show up yet, so "not found" proves nothing. That lookup is the fallback, which workers use on a call that stays unknown.
@@ -130,14 +131,14 @@ The simpler design is one transaction across both shards, which databases offer 
 
 ```text
 cross-shard movements a day:
-  25,000,000 × 15/16 ≈ 23,400,000
+  25,000,000 a day × 15/16 ≈ 23,400,000 a day
 a second on average:
-  23,400,000 ÷ 86,400 ≈ 270
+  23,400,000 a day ÷ 86,400 s a day ≈ 270 a second
 at peak:
-  270 × 10 = 2,700 a second
+  270 a second × 10 = 2,700 a second
 ```
 
-At 2,700 a second, even a 10 ms gap between prepare and commit (assumed) leaves 2,700 × 0.01 = 27 movements locked whenever the coordinator fails, and every other payment touching those accounts waits.
+At 2,700 a second, even a 10 ms gap between prepare and commit (assumed) leaves 2,700 a second × 0.01 s = 27 movements locked whenever the coordinator fails, and every other payment touching those accounts waits.
 
 So use a **saga**: a chain of small transactions, one per shard, with an undo if a later one fails ([saga pattern](/systems-and-infrastructure/saga-pattern)). Take Alice's $10 to Bob, on shards 3 and 11. Step 1, on shard 3: `wallet alice −1000`, `transit@3 +1000` (a per-shard account holding money in transit) and payment `x_55` marked `debited`; the API answers when that commits.
 

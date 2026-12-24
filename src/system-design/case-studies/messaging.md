@@ -35,7 +35,7 @@ Bob's phone asks the service every so often, "anything new for me?" That is **po
 online:
   10,000 ÷ 4 = 2,500
 questions a second:
-  2,500 × 1 = 2,500
+  2,500 × 1 a second = 2,500 a second
 ```
 
 One database answers that easily. Now run the steps on this app's numbers. A message that arrives just after a question waits a whole interval, so meeting 500 ms at p99 means asking every 0.5 seconds. Assume a quarter of the 200 million users are online at once:
@@ -44,15 +44,15 @@ One database answers that easily. Now run the steps on this app's numbers. A mes
 online:
   200,000,000 ÷ 4 = 50,000,000
 questions per phone a second:
-  1 ÷ 0.5 s = 2
+  1 question ÷ 0.5 s = 2 a second
 questions a second:
-  50,000,000 × 2 = 100,000,000
+  50,000,000 × 2 a second = 100,000,000 a second
 messages a day:
-  200,000,000 × 50 = 10,000,000,000
+  200,000,000 × 50 a day = 10,000,000,000 a day
 messages a second, average:
-  10,000,000,000 ÷ 86,400 s ≈ 116,000
+  10,000,000,000 a day ÷ 86,400 s a day ≈ 116,000 a second
 questions per message:
-  100,000,000 ÷ 116,000 ≈ 860
+  100,000,000 a second ÷ 116,000 a second ≈ 860
 ```
 
 That is 100 million questions a second, and about 859 of every 860 get the answer "nothing". So reverse it and let the server do the telling. Each phone opens a [WebSocket](/systems-and-infrastructure/websockets-vs-sse-vs-long-polling), a connection that stays open so either side can send at any time, to a **gateway**, a server whose job is holding open connections. A message goes straight down the connection the moment it exists.
@@ -81,10 +81,10 @@ That's every part. How big does each one need to be?
 
 These size the message service (sends), the workers and inboxes (deliveries), the gateways and the message store. A day is 86,400 seconds, and peak is ten times the average ([numbers every engineer should know](/engineering-practices/numbers-every-engineer-should-know)).
 
-- **Message service:** about 1.2 million sends a second at peak. 200 million × 50 = 10 billion messages a day, and 10 billion ÷ 86,400 ≈ 116,000 a second on average. Then 116,000 × 10 ≈ 1.2 million.
-- **Workers and inboxes:** about 5.1 million inbox entries a second at peak. Assume 70% of messages go to 1:1 chats, which write 2 entries (the sender's and the recipient's), and 30% to groups of 10, which write 10. That's 0.7 × 2 + 0.3 × 10 = 4.4 entries per message, so 10 billion × 4.4 = 44 billion a day. Then 44 billion ÷ 86,400 ≈ 509,000 a second on average, and 509,000 × 10 ≈ 5.1 million.
+- **Message service:** about 1.2 million sends a second at peak. 200 million users × 50 a day = 10 billion messages a day, and 10 billion a day ÷ 86,400 seconds a day ≈ 116,000 a second on average. Then 116,000 a second × 10 ≈ 1.2 million a second.
+- **Workers and inboxes:** about 5.1 million inbox entries a second at peak. Assume 70% of messages go to 1:1 chats, which write 2 entries (the sender's and the recipient's), and 30% to groups of 10, which write 10. That's 0.7 × 2 + 0.3 × 10 = 4.4 entries per message, so 10 billion a day × 4.4 = 44 billion a day. Then 44 billion a day ÷ 86,400 seconds a day ≈ 509,000 a second on average, and 509,000 a second × 10 ≈ 5.1 million a second.
 - **Gateways:** 200 servers holding 50 million connections. A quarter of 200 million users online is 50 million. Assume a gateway runs at 250,000 connections, half its capacity, to leave headroom, so 50 million ÷ 250,000 = 200.
-- **Message store:** about 7 TB a day and 2.6 PB a year. Messages take 10 billion × 500 bytes = 5 TB a day, and inbox entries 44 billion × 50 bytes = 2.2 TB, so about 7.2 TB, or 7 TB rounded. Then 7.2 TB × 365 ≈ 2.6 PB, before keeping three copies.
+- **Message store:** about 7 TB a day and 2.6 PB a year. Messages take 10 billion a day × 500 bytes = 5 TB a day, and inbox entries 44 billion a day × 50 bytes = 2.2 TB a day, so about 7.2 TB, or 7 TB rounded. Then 7.2 TB a day × 365 days a year ≈ 2.6 PB a year, before keeping three copies.
 
 The inbox line decides the third decision, and the first decision keeps the 1.2 million sends in order.
 
@@ -122,7 +122,7 @@ IDs handed out a second, at peak:
 messages in c-42 a second (busy channel):
   3
 IDs between two of its messages:
-  1,200,000 ÷ 3 = 400,000
+  1,200,000 a second ÷ 3 a second = 400,000
 ```
 
 So a phone holding 810 that receives a message numbered 400,000 higher can't tell "nothing was sent" from "something was lost".
@@ -141,7 +141,7 @@ The simpler option sends each message once and trusts the connection. A sender c
 messages a day:
   10,000,000,000
 lost or unconfirmed at 1 in 1,000:
-  10,000,000,000 ÷ 1,000 = 10,000,000 a day
+  10,000,000,000 a day ÷ 1,000 = 10,000,000 a day
 ```
 
 Ten million a day would be messages Alice has to guess about.
@@ -158,13 +158,13 @@ The simpler option writes an inbox entry for every member of every conversation,
 
 ```text
 entries a second:
-  50,000 × 1 = 50,000
+  50,000 × 1 a second = 50,000 a second
 bytes a second:
-  50,000 × 50 bytes = 2.5 MB
+  50,000 a second × 50 bytes = 2.5 MB a second
 bytes a day:
-  2.5 MB × 86,400 = 216 GB
+  2.5 MB a second × 86,400 s a day = 216 GB a day
 share of the store's 7.2 TB a day:
-  216 ÷ 7,200 = 3%
+  216 GB a day ÷ 7,200 GB a day = 3%
 ```
 
 One busy channel adds 3% to the whole store's growth, kept forever, and each message also sends a push to every offline member.

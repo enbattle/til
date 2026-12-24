@@ -92,6 +92,16 @@ ones that don't yet.
   ending in the result the prose uses. Never a bare result the reader can't
   check, such as "true for 1 hash value in 5". A chosen input ("give the ring
   100 positions") needs no working.
+- **Give every number in a sum its unit**, so the units work out to the
+  result's and nothing is left to guess. Write a conversion with both its units:
+  "2 days × 24 hours a day × 60 minutes an hour = 2,880 minutes", never
+  "2 days × 24 × 60"; "10,000,000 a day ÷ 86,400 seconds a day ≈ 116 a second",
+  never "10,000,000 ÷ 86,400". "Unit" means time, data, money or a rate. A
+  plain multiplier ("× 10 at peak") has none, and neither does a count of things:
+  "50 posts × 10 KB = 500 KB" is complete. Restating a result in a bigger unit
+  ("1,080 s = 18 min") needs no step.
+  The number after each `=` or `≈` is that step's result: write "7 ÷ 3 ≈ 2.33",
+  not "(3 + 4) ÷ 3 = 7 ÷ 3 ≈ 2.33".
 - **Restate the model after the hardest step**, in one line, so a reader who
   struggled has the gist before going on ("So the ring keeps moves small, and
   virtual nodes keep shares even.").
@@ -109,7 +119,7 @@ the section order. Its intro holds stages 1 and 2. `Start simple` is stage
 3's simple version: the design a reader would suggest first, shown breaking on
 this design's numbers. The architecture comes before Key numbers, so each
 figure sizes a part the reader has already met, and its derivation writes out
-its steps (`40 million ÷ 86,400 seconds ≈ 460 a second`). Each decision is a
+its steps (`40 million a day ÷ 86,400 seconds a day ≈ 460 a second`). Each decision is a
 stage-3 build too: the simpler option, where it breaks in this design's
 numbers, then the choice and its cost, with the rule of thumb as the one-line
 restatement.

@@ -22,7 +22,7 @@ liveness    every 10 s, restart after 3 failures in a row
 readiness   every 5 s, stop sending requests after 2 failures in a row
 ```
 
-The frozen copy fails its liveness check three times, so it's restarted after about 3 × 10 = 30 seconds. Its readiness check fails sooner, after about 2 × 5 = 10 seconds, and from then on the other three copies take its requests. You read about it in the morning.
+The frozen copy fails its liveness check three times, so it's restarted after about 3 × 10 seconds = 30 seconds. Its readiness check fails sooner, after about 2 × 5 seconds = 10 seconds, and from then on the other three copies take its requests. You read about it in the morning.
 
 The restarted copy needs 40 seconds to load its data. It's alive but not ready, so nobody is sent to it yet. It also needs to be left alone. If the liveness check counted against it during those 40 seconds, it would be restarted at 30, again and again. Kubernetes has a separate check for this, called a **startup probe**.
 

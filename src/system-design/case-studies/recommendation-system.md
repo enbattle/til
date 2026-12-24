@@ -27,13 +27,13 @@ For a small site that's fine. Say it has 20,000 videos and 1,000 daily users loa
 
 ```text
 loads a day:
-  1,000 users × 5 = 5,000
+  1,000 users × 5 a day = 5,000 a day
 average:
-  5,000 ÷ 86,400 s ≈ 0.058 a second
+  5,000 a day ÷ 86,400 s a day ≈ 0.058 a second
 peak:
-  0.058 × 3 ≈ 0.17 a second
+  0.058 a second × 3 ≈ 0.17 a second
 scores at peak:
-  0.17 × 20,000 videos
+  0.17 a second × 20,000 videos
   = 3,400 a second
 ```
 
@@ -41,18 +41,18 @@ That is a fraction of one core. Now run the same steps on this site's numbers:
 
 ```text
 loads a day:
-  100,000,000 users × 5
-  = 500,000,000
+  100,000,000 users × 5 a day
+  = 500,000,000 a day
 average:
-  500,000,000 ÷ 86,400 s ≈ 5,800 a second
+  500,000,000 a day ÷ 86,400 s a day ≈ 5,800 a second
 peak:
-  5,800 × 3 = 17,400,
+  5,800 a second × 3 = 17,400 a second,
   rounded up to 18,000 a second
 scores at peak:
-  18,000 × 50,000,000 videos
+  18,000 a second × 50,000,000 videos
   = 900,000,000,000 a second
 cores:
-  900,000,000,000 ÷ 20,000
+  900,000,000,000 a second ÷ 20,000 a second
   = 45,000,000
 ```
 
@@ -79,10 +79,10 @@ A daily **batch job**, which reprocesses the stored 30 days at once, retrains th
 These size the recommendation service, the ranking servers, the neighbor index, the feature store and the logs. Peak is 3 times average, and each tier runs at no more than 60% of its capacity, to leave headroom. Figures are rounded sensibly.
 
 - **Recommendation service:** about 18,000 requests a second at peak, as worked out in "Start simple".
-- **Ranking servers:** 24 servers of 32 cores. 500 candidates × 18,000 requests = 9,000,000 scores a second; at an assumed 20,000 per core, 9,000,000 ÷ 20,000 = 450 cores busy; 450 ÷ 0.6 = 750 cores at 60%; 750 ÷ 32 ≈ 23.4, so 24 servers.
-- **Neighbor index:** 32 GB per replica, 15 [replicas](/systems-and-infrastructure/read-replicas), copies that each answer queries. 50,000,000 videos × 128 numbers × 4 bytes = 25.6 GB, plus an assumed 6.5 GB for the index's own structure, about 32 GB. At an assumed 2,000 queries a second each, 18,000 ÷ 2,000 = 9 replicas are busy, and 9 ÷ 0.6 = 15 at 60%.
-- **Feature store:** about 900,000 reads a second. The ranking servers look up 500 × 18,000 = 9,000,000 videos a second; if they cache popular videos and hit 90%, 10% reach the store: 9,000,000 × 0.1 = 900,000.
-- **Event log:** 8 TB a day, the largest store. Each request records 20 videos × 200 features × 4 bytes = 16,000 bytes = 16 KB, and 16 KB × 500,000,000 requests = 8 TB.
+- **Ranking servers:** 24 servers of 32 cores. 500 candidates × 18,000 requests a second = 9,000,000 scores a second; at an assumed 20,000 a second per core, 9,000,000 a second ÷ 20,000 a second = 450 cores busy; 450 ÷ 0.6 = 750 cores at 60%; 750 ÷ 32 ≈ 23.4, so 24 servers.
+- **Neighbor index:** 32 GB per replica, 15 [replicas](/systems-and-infrastructure/read-replicas), copies that each answer queries. 50,000,000 videos × 128 numbers × 4 bytes = 25.6 GB, plus an assumed 6.5 GB for the index's own structure, about 32 GB. At an assumed 2,000 queries a second each, 18,000 a second ÷ 2,000 a second = 9 replicas are busy, and 9 ÷ 0.6 = 15 at 60%.
+- **Feature store:** about 900,000 reads a second. The ranking servers look up 500 × 18,000 a second = 9,000,000 videos a second; if they cache popular videos and hit 90%, 10% reach the store: 9,000,000 a second × 0.1 = 900,000 a second.
+- **Event log:** 8 TB a day, the largest store. Each request records 20 videos × 200 features × 4 bytes = 16,000 bytes = 16 KB, and 16 KB × 500,000,000 requests a day = 8 TB a day.
 
 The index is the step that must not search everything, and the log is the largest store to keep; the first two decisions are about them.
 
@@ -123,7 +123,7 @@ The simpler way to find Maya's 300 nearest videos is exact search: compare her e
 steps a query:
   50,000,000 × 128 = 6.4 billion
 cores busy at peak:
-  18,000 × 6.4 billion ÷ 20 billion
+  18,000 a second × 6.4 billion ÷ 20 billion a second
   = 5,760
 cores at 60%:
   5,760 ÷ 0.6 = 9,600
@@ -148,7 +148,7 @@ as recomputed for training:
 
 The model trains on 837 and sees 812 in production, across 200 features and 20 videos on every request, and nothing errors. That mismatch is **training-serving skew**.
 
-So the **served record** stores the 200 values the model saw for each video, and training reads them back, joined by `request_id` to what happened next. The price is 8 TB a day: 8 TB × 30 days = 240 TB over the window, and 240 ÷ 4 = 60 TB at an assumed 4× compression. A new feature also needs weeks of logging before it has training data.
+So the **served record** stores the 200 values the model saw for each video, and training reads them back, joined by `request_id` to what happened next. The price is 8 TB a day: 8 TB a day × 30 days = 240 TB over the window, and 240 TB ÷ 4 = 60 TB at an assumed 4× compression. A new feature also needs weeks of logging before it has training data.
 
 **Rule of thumb.** If a model must train on what it saw in serving, log the serving-time inputs instead of recomputing them: pay storage to remove a silent bug.
 
@@ -156,13 +156,13 @@ So the **served record** stores the 200 values the model saw for each video, and
 
 A video uploaded ten minutes ago has no clicks, so the ranker scores it low and it never gets any. The simpler fix is a score boost for new videos. Its cost is unknown, because the number of slots it takes depends on the competition: a boost that fills 1 of 20 slots on a typical page might fill 4 when the day's ranked videos are weak (assumed), which is 5% of the page one day and 20% the next.
 
-So reserve a slot, which costs a known 5%. An upload job embeds each new video within minutes, from its title, category and channel, into a small index of the last 48 hours: 2 × 200,000 = 400,000 videos. It is searched alongside the main one, and one of the 20 slots goes to the best new candidate. If the slot lands at a random position and 12 of the 20 tiles are on screen (an assumption), 60% are seen:
+So reserve a slot, which costs a known 5%. An upload job embeds each new video within minutes, from its title, category and channel, into a small index of the last 48 hours: 2 days × 200,000 a day = 400,000 videos. It is searched alongside the main one, and one of the 20 slots goes to the best new candidate. If the slot lands at a random position and 12 of the 20 tiles are on screen (an assumption), 60% are seen:
 
 ```text
 slots per new video a day:
-  500,000,000 requests ÷ 400,000 = 1,250
+  500,000,000 requests a day ÷ 400,000 = 1,250 a day
 in 48 hours:
-  1,250 × 2 = 2,500
+  1,250 a day × 2 days = 2,500
 seen:
   2,500 × 12 ÷ 20 = 1,500
 clicks at an assumed 5%:

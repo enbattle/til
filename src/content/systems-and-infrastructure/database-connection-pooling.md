@@ -22,7 +22,7 @@ One server handles 500 requests a second:
 no pool     20 ms + 2 ms = 22 ms of database time for each request
 pool        2 ms
 
-connections busy at once   500 × 0.002 s = 1 on average
+connections busy at once   500 a second × 0.002 s = 1 on average
 ```
 
 That's surprisingly few. Bursts and slower queries need more, and a pool of 10 leaves plenty of room.
@@ -52,6 +52,6 @@ That's still far above the 1 that each server needs on average. If you expect ma
 ## Watch out for
 
 - **Connections that never come back.** If an error skips the line that returns the connection, it's gone. After ten such errors, a pool of 10 is empty. Return it in a `finally` block, or whatever your language has for "always do this".
-- **One slow query using up the pool.** At 2 seconds each, five slow requests a second hold 5 × 2 = 10 connections, and every other request waits. Limit how long a query may run.
+- **One slow query using up the pool.** At 2 seconds each, five slow requests a second hold 5 a second × 2 seconds = 10 connections, and every other request waits. Limit how long a query may run.
 - **Waiting forever.** Some pools have no time limit by default. Set a short one, so that you get a clear "pool is full" error.
 - **Holding a connection while doing something else.** Don't call a payment service in the middle of a transaction. The connection sits unused the whole time.

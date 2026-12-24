@@ -29,13 +29,13 @@ For a 5 MB document that's fine. For `inventory.db`, 2 GB, assume a home uplink 
 
 ```text
 5 MB document:
-  5 MB × 8 = 40 Mbit
+  5 MB × 8 bits a byte = 40 Mbit
   40 Mbit ÷ 100 Mbit/s = 0.4 s
 inventory.db, 2 GB:
-  2,000 MB × 8 = 16,000 Mbit
+  2,000 MB × 8 bits a byte = 16,000 Mbit
   16,000 Mbit ÷ 100 Mbit/s = 160 s
 a 50 GB upload:
-  50,000 MB × 8 = 400,000 Mbit
+  50,000 MB × 8 bits a byte = 400,000 Mbit
   400,000 Mbit ÷ 100 Mbit/s = 4,000 s ≈ 67 minutes
 ```
 
@@ -61,10 +61,10 @@ Now that every part has a name, how big does each need to be?
 
 These size the API servers, the upload path into the object store, the object store, the namespace database and the notification servers. A day is 86,400 seconds, and peak is ten times the average ([numbers every engineer should know](/engineering-practices/numbers-every-engineer-should-know)).
 
-- **API servers:** about 4,600 saves a second at peak. 10 million active users × 4 saves = 40 million a day; 40 million ÷ 86,400 ≈ 463 a second on average; 463 × 10 ≈ 4,600.
-- **Uploads to the object store:** about 56 Gbit/s at peak. Assume a save sends 1.5 MB once unchanged chunks are skipped. 40 million × 1.5 MB = 60 TB a day; 60 TB × 8 ÷ 86,400 ≈ 5.6 Gbit/s on average; 5.6 × 10 ≈ 56 Gbit/s.
+- **API servers:** about 4,600 saves a second at peak. 10 million active users × 4 saves a day = 40 million a day; 40 million a day ÷ 86,400 seconds a day ≈ 463 a second on average; 463 a second × 10 ≈ 4,600 a second.
+- **Uploads to the object store:** about 56 Gbit/s at peak. Assume a save sends 1.5 MB once unchanged chunks are skipped. 40 million a day × 1.5 MB = 60 TB a day; 60 TB a day × 8 bits a byte ÷ 86,400 seconds a day ≈ 5.6 Gbit/s on average; 5.6 Gbit/s × 10 ≈ 56 Gbit/s.
 - **Object store:** 200 PB of file contents. 50 million users × 4 GB = 200 million GB = 200 PB.
-- **Namespace database:** about 67 TB, in about 45 **shards**, slices that each hold whole namespaces, so one save touches one shard ([sharding](/systems-and-infrastructure/partitioning-vs-sharding)). Each user stores 4 GB in 2,000 files, so a file averages 4 GB ÷ 2,000 = 2 MB. 50 million users × 2,000 files = 100 billion files; × 500 bytes = 50 TB. Assume 1.2 chunks per file: 120 billion chunk rows × 100 bytes = 12 TB, plus chunk lists at 40 bytes an entry, 120 billion × 40 = 4.8 TB. Total 50 + 12 + 4.8 ≈ 67 TB. Keep each 2 TB shard at 75% full, 1.5 TB: 67 ÷ 1.5 ≈ 45.
+- **Namespace database:** about 67 TB, in about 45 **shards**, slices that each hold whole namespaces, so one save touches one shard ([sharding](/systems-and-infrastructure/partitioning-vs-sharding)). Each user stores 4 GB in 2,000 files, so a file averages 4 GB ÷ 2,000 = 2 MB. 50 million users × 2,000 files = 100 billion files; × 500 bytes = 50 TB. Assume 1.2 chunks per file: 120 billion chunk rows × 100 bytes = 12 TB, plus chunk lists at 40 bytes an entry, 120 billion × 40 bytes = 4.8 TB. Total 50 TB + 12 TB + 4.8 TB ≈ 67 TB. Keep each 2 TB shard at 75% full, 1.5 TB: 67 TB ÷ 1.5 TB ≈ 45.
 - **Notification servers:** 10 million connections, 125 servers. 10 million users × 2 devices = 20 million clients; half are online at peak, 10 million. Assume a server holds 100,000 connections and runs at 80%, 80,000: 10 million ÷ 80,000 = 125.
 
 The 56 Gbit/s is why the bytes skip the API servers; the 10 million connections are why a notification must be tiny.
@@ -116,7 +116,7 @@ chunks:       30 × 12 MB = 360 MB
 So name each chunk by its **SHA-256 hash**, a 32-byte fingerprint, and make a version the ordered list of hashes. A save asks `/chunks/check` which hashes the namespace lacks and uploads only those, so resuming a 50 GB upload (12,500 chunks) and saving an edit are the same question. A `chunks` row is `pending` until its object exists, so a resume re-sends only those. Version 8 shares 497 chunks with version 7, and 30 days of history add at most 1.8 PB, under 1% of 200 PB:
 
 ```text
-30 days × 60 TB = 1,800 TB = 1.8 PB
+30 days × 60 TB a day = 1,800 TB = 1.8 PB
 1.8 PB ÷ 200 PB = 0.9%
 ```
 
@@ -129,8 +129,10 @@ The cost: a request per chunk, 4.8 TB of chunk lists, and no gain on a compresse
 The simpler design has no notifications: each device asks `/changes` every 30 seconds. It needs no open connections, but a change waits up to 30 seconds, three times the 10-second target, and the requests are mostly empty:
 
 ```text
-requests:  10,000,000 online clients ÷ 30 s ≈ 333,000 a second
-useful:    4,600 saves × 2 devices = 9,200 a second at most (ordinary folders)
+requests:
+  10,000,000 online clients ÷ 30 s ≈ 333,000 a second
+useful, at most (ordinary folders):
+  4,600 saves a second × 2 devices = 9,200 a second
 ```
 
 So make the journal the source of truth and the notification only a hint. Each journal row has a `seq`, a number that rises by one within its namespace. A device holds a **cursor**, the last `seq` it has seen in each namespace, and `/changes` returns everything after it. The notification says only "`ns_81` is at 1042", over a held-open stream ([SSE](/systems-and-infrastructure/websockets-vs-sse-vs-long-polling)). A lost one costs a delay, not a missed change, because the next `/changes` call picks up everything after the cursor. As a backstop each device also asks every 10 minutes:

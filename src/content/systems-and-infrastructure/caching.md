@@ -44,7 +44,7 @@ Then someone adds a nightly report that reads all 2 million rows through the cac
 
 ```text
 average time      1 ms + (0.60 × 50 ms) = 31 ms
-database queries  1,000 × 0.60 = 600 a second, up from 10
+database queries  1,000 a second × 0.60 = 600 a second, up from 10
 ```
 
 A bigger cache softens this, but you'd be paying for memory to hold rows nobody rereads. Better to have the report read the database directly. Or keep rows by how often they're read, a policy called **LFU** (least frequently used), so a one-time scan can't push out the bestsellers as easily. Redis supports both.

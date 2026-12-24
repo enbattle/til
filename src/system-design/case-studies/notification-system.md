@@ -41,7 +41,7 @@ A login code that arrives mid-sale waits about half a second. Now send this app'
 drain time:
   50,000,000 emails ÷ 20,000 a second = 2,500 seconds
 in minutes:
-  2,500 ÷ 60 ≈ 42 minutes
+  2,500 s ÷ 60 s a minute ≈ 42 minutes
 ```
 
 The campaign fits its one-hour window, but a login code that arrives just after it is queued waits behind all 50 million, about 42 minutes against a target of 2 seconds.
@@ -65,33 +65,34 @@ These size the Notification API, the sender workers, the status queue and the de
 - **Notification API:** about 12,000 requests a second at peak.
   ```text
   average:
-    100,000,000 requests ÷ 86,400 s ≈ 1,200 a second
+    100,000,000 requests a day ÷ 86,400 s a day ≈ 1,200 a second
   peak:
-    1,200 × 10 = 12,000 a second
+    1,200 a second × 10 = 12,000 a second
   ```
 - **Sender workers:** about 38,000 sends a second in the worst hour, a campaign running at the transactional peak.
   ```text
   transactional, at peak:
-    12,000 requests × 2 sends = 24,000 a second
+    12,000 requests a second × 2 sends = 24,000 a second
   campaign, paced over an hour:
     50,000,000 ÷ 3,600 s ≈ 14,000 a second
   both at once:
-    24,000 + 14,000 = 38,000 a second
+    24,000 a second + 14,000 a second = 38,000 a second
   ```
 - **Status queue:** about 152,000 status writes a second in that hour, with up to four updates per send (queued, sent, delivered, opened).
   ```text
-  38,000 sends × 4 updates = 152,000 a second
+  38,000 sends a second × 4 updates = 152,000 a second
   ```
 - **Delivery log:** 22.5 TB of disk, assuming 500 bytes per send.
   ```text
   transactional sends a day:
-    100,000,000 × 2 = 200,000,000
+    100,000,000 a day × 2 = 200,000,000 a day
   all sends a day:
-    200,000,000 + 300,000,000 marketing = 500,000,000
+    200,000,000 a day + 300,000,000 marketing sends a day
+    = 500,000,000 a day
   per day:
-    500,000,000 × 500 bytes = 250 GB
+    500,000,000 a day × 500 bytes = 250 GB a day
   kept 90 days:
-    250 GB × 90 = 22.5 TB
+    250 GB a day × 90 days = 22.5 TB
   ```
 
 The campaign's 14,000 a second, set against one email provider's 20,000, drives the first decision. The unknown outcomes and failures hiding in all that traffic drive the other two.
@@ -135,7 +136,7 @@ drain at the email limit:
 
 That is 84 seconds against a target of 2. Sorting the queue so high priority comes out first fixes the order but not the capacity. Most brokers keep one first-in, first-out line with no priority inside it, and where priority is emulated, each worker prefetches a batch of messages ahead. A worker holding 10 prefetched marketing messages at 2 seconds each in a slowdown (10 × 2 s = 20 s) makes a login code that lands on it wait about 20 seconds, and both priorities still share one provider limit.
 
-So each (channel, priority) pair gets its own queue and sender pool: `sms-high`, `email-high`, `email-low` and so on. Per channel, so a failing SMS provider can't stall email. The two email pools share one [rate limit](/systems-and-infrastructure/rate-limiting) counter of 20,000 a second. The high pool keeps a floor of 4,000, a sixth of the transactional peak, assuming a sixth of it is email (24,000 ÷ 6 = 4,000). The low pool gets 20,000 minus the larger of the high pool's usage and that floor, so at most 16,000, above a campaign sent by email at 14,000.
+So each (channel, priority) pair gets its own queue and sender pool: `sms-high`, `email-high`, `email-low` and so on. Per channel, so a failing SMS provider can't stall email. The two email pools share one [rate limit](/systems-and-infrastructure/rate-limiting) counter of 20,000 a second. The high pool keeps a floor of 4,000, a sixth of the transactional peak, assuming a sixth of it is email (24,000 a second ÷ 6 = 4,000 a second). The low pool gets 20,000 minus the larger of the high pool's usage and that floor, so at most 16,000, above a campaign sent by email at 14,000.
 
 The cost is six pools to size, four high and two low, since SMS and in-app carry no marketing.
 
@@ -147,9 +148,9 @@ Suppose a sender dies after the provider accepted a text but before it wrote `se
 
 ```text
 resend everything, duplicate promotions:
-  300,000,000 marketing × 0.001 = 300,000 a day
+  300,000,000 marketing sends a day × 0.001 = 300,000 a day
 never resend, lost transactional messages:
-  200,000,000 transactional × 0.001 = 200,000 a day
+  200,000,000 transactional sends a day × 0.001 = 200,000 a day
 ```
 
 Hundreds of thousands a day is too many either way: lost login codes lock people out, and duplicate promotions cost unsubscribes. So the answer depends on the type. Transactional sends are resent, because a second login code is an annoyance and a missing one locks someone out. Marketing sends are marked `failed`, because a missed sale email costs little. Where a provider accepts an idempotency key, the `send_id` lets it drop the duplicate.
@@ -164,11 +165,11 @@ A `429` or `503` (the provider saying "too many calls" or "unavailable") is wort
 
 ```text
 five doubling waits:
-  1 + 2 + 4 + 8 + 16 = 31 seconds
+  1 s + 2 s + 4 s + 8 s + 16 s = 31 seconds
 a login code is useful for:
-  10 minutes × 60 = 600 seconds
+  10 minutes × 60 seconds a minute = 600 seconds
 an outage of that length, with email at 4,000 a second:
-  4,000 × 600 = 2,400,000 messages dead-lettered
+  4,000 a second × 600 s = 2,400,000 messages dead-lettered
 ```
 
 So a short outage dead-letters millions of messages that were still worth sending. Instead a retry goes back on its own queue with a delay that doubles from 1 second to 64, plus random jitter so retries don't arrive together ([exponential backoff](/systems-and-infrastructure/exponential-backoff)), which frees the worker at once. A message keeps retrying until its deadline: a login code's `expires_at`, about 10 minutes out, or 3 hours for a marketing email. Past it, the send is marked `expired`. The cost is queue space: that same outage leaves 2.4 million messages waiting in queues instead of in a dead-letter list.

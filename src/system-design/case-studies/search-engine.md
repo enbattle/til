@@ -38,9 +38,9 @@ one query, one core:
 spread over a 32-core machine:
   1,000 s ÷ 32 ≈ 31 s
 queries a second, average:
-  500,000,000 ÷ 86,400 ≈ 6,000
+  500,000,000 a day ÷ 86,400 s a day ≈ 6,000 a second
 CPU for that:
-  6,000 × 1,000 core-seconds
+  6,000 a second × 1,000 core-seconds
   = 6,000,000 cores
 ```
 
@@ -92,11 +92,11 @@ A relay, a small process that forwards stored rows, copies the outbox rows to th
 
 These size the queries the index servers answer, the crawler's fetches, each shard's memory and the number of index servers. Peak is ten times the average.
 
-- **Queries:** 36,000 a second reach the index at peak. 500 million ÷ 86,400 ≈ 6,000 average, so 6,000 × 10 = 60,000 at peak. Assume 40% repeat a recent query and come from the result cache, so 60,000 × 0.6 = 36,000.
-- **Crawler:** about 2,000 fetches a second. The fast set is 5 million ÷ 3,600 = 1,390 a second. The rest is 1 billion ÷ (30 × 86,400) = 390. New pages, assuming 100 million a month, are 100 million ÷ (30 × 86,400) = 40. That's 1,820, and retries round it up to 2,000.
-- **Changes:** about 400 pages a second. Assume 20% of refetches find a change: 0.2 × (1,390 + 390) ≈ 356, plus the 40 new pages ≈ 400. A day is 400 × 86,400 ≈ 34.6 million, which is 350,000 per shard (÷ 100).
-- **Memory per shard:** 36 GB, 37 with the day's changes. A page adds its postings (250 × 6 = 1,500 bytes), a 2 KB snippet text and 100 bytes of ranking features, so 1,500 + 2,000 + 100 = 3,600 bytes. For 10 million pages, 10,000,000 × 3,600 = 36 GB, held in memory. The changes add 350,000 × 3,600 ≈ 1.3 GB, for 37 GB.
-- **Index servers:** 2,400. Every query visits all 100 shards, so 36,000 × 100 = 3.6 million shard requests a second. Assume each takes 10 ms of CPU on a 32-core machine, 32 ÷ 0.01 = 3,200 a second, run at 50% load: 1,600. Then 36,000 ÷ 1,600 = 22.5, so 24 replicas per shard, 8 in each of 3 regions (data centers in different places). That's 24 × 100 = 2,400 machines, each at 36,000 ÷ 24 = 1,500 a second, 47% of 3,200.
+- **Queries:** 36,000 a second reach the index at peak. 500 million a day ÷ 86,400 seconds a day ≈ 6,000 a second on average, so 6,000 a second × 10 = 60,000 a second at peak. Assume 40% repeat a recent query and come from the result cache, so 60,000 a second × 0.6 = 36,000 a second.
+- **Crawler:** about 2,000 fetches a second. The fast set is 5 million an hour ÷ 3,600 seconds an hour = 1,390 a second. The rest is 1 billion a month ÷ 30 days a month ÷ 86,400 seconds a day ≈ 390 a second. New pages, assuming 100 million a month, are 100 million a month ÷ 30 days a month ÷ 86,400 seconds a day ≈ 40 a second. That's 1,820, and retries round it up to 2,000.
+- **Changes:** about 400 pages a second. Assume 20% of refetches find a change: 0.2 × (1,390 a second + 390 a second) ≈ 356 a second, plus the 40 new pages ≈ 400. A day is 400 a second × 86,400 seconds ≈ 34.6 million, which is 350,000 per shard (÷ 100).
+- **Memory per shard:** 36 GB, 37 with the day's changes. A page adds its postings (250 × 6 bytes = 1,500 bytes), a 2 KB snippet text and 100 bytes of ranking features, so 1,500 bytes + 2,000 bytes + 100 bytes = 3,600 bytes. For 10 million pages, 10,000,000 × 3,600 bytes = 36 GB, held in memory. The changes add 350,000 × 3,600 bytes ≈ 1.3 GB, for 37 GB.
+- **Index servers:** 2,400. Every query visits all 100 shards, so 36,000 a second × 100 = 3.6 million shard requests a second. Assume each takes 10 ms of CPU on a 32-core machine, 32 cores ÷ 0.01 s = 3,200 a second, run at 50% load: 1,600. Then 36,000 a second ÷ 1,600 a second = 22.5, so 24 replicas per shard, 8 in each of 3 regions (data centers in different places). That's 24 × 100 = 2,400 machines, each at 36,000 a second ÷ 24 = 1,500 a second, 47% of 3,200.
 
 So each shard is the size of one machine's memory, and the fleet is a few thousand machines.
 
@@ -131,12 +131,12 @@ It breaks on the long lists. `weather` has 50 million postings, 50,000,000 × 6 
 shipped per query:
   300 MB
 at 36,000 queries a second:
-  300 MB × 36,000 = 10.8 TB/s
+  300 MB × 36,000 a second = 10.8 TB/s
 at 1.25 GB/s per network link:
-  10,800 GB ÷ 1.25 ≈ 8,640 links
+  10,800 GB/s ÷ 1.25 GB/s ≈ 8,640 links
 ```
 
-Even shipping only the best 1% of the list is 3 MB × 36,000 = 108 GB/s.
+Even shipping only the best 1% of the list is 3 MB × 36,000 a second = 108 GB/s.
 
 So cut by page. Each shard owns every posting for its own 10 million pages, intersects `paris` and `weather` locally and returns ten results, so only 100 short lists cross the network. A changed page touches one shard. The price: every query goes to all 100 shards, 3.6 million shard requests a second instead of 72,000 for two machines.
 
@@ -169,9 +169,9 @@ The simpler way to keep the index fresh is to update the lists in place. A shard
 
 ```text
 changes a second, one shard:
-  400 ÷ 100 = 4
+  400 a second ÷ 100 = 4 a second
 list edits a second:
-  4 × 250 = 1,000
+  4 a second × 250 = 1,000 a second
 ```
 
 That's 1,000 rewrites a second, on lists stored compressed (packed tightly, so a change means rewriting a stretch of it), while 1,500 queries a second read them. An inserted page also breaks the quality order that ranking relies on.
@@ -185,6 +185,6 @@ A changed page's old copy is still in the base, so a **deleted set** lists base 
 ## Likely follow-ups
 
 - **What about slow shards?** If slow moments are independent, only 0.99¹⁰⁰ ≈ 37% of queries see all 100 shards beat their p99. **Hedge**: after 30 ms (the p95, the time 95% of requests beat), ask a second replica and take the first answer, for about 5% more load. A 100 ms deadline drops a shard still silent.
-- **What if a region goes down?** The other two carry the peak: 36,000 ÷ 16 replicas = 2,250 a second, 70% CPU, 74% with hedging.
+- **What if a region goes down?** The other two carry the peak: 36,000 a second ÷ 16 replicas = 2,250 a second, 70% CPU, 74% with hedging.
 - **How does the crawler stay polite?** Hash each site to one fetcher, which spaces its requests and caches `robots.txt`. Errors cut a site's rate ([backoff](/systems-and-infrastructure/exponential-backoff)); a URL cap per site stops endless calendars.
 - **How does a restarted replica catch up?** It loads the current base, then replays the update log from before that build began, skipping old versions.

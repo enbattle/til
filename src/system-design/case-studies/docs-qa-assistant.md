@@ -34,15 +34,15 @@ Models bill by the **token**, a piece of text about three-quarters of a word lon
 
 ```text
 one question:
-  in:    2,400 tokens × $3 ÷ 1,000,000 = $0.0072
-  out:   200 tokens × $15 ÷ 1,000,000 = $0.0030
+  in:    2,400 tokens × $3 per million = $0.0072
+  out:   200 tokens × $15 per million = $0.0030
   total: $0.0072 + $0.0030 = $0.0102, about a cent
 a small help center, 1,000 questions a day:
-  1,000 × $0.0102 = $10 a day
+  1,000 a day × $0.0102 = $10 a day
 this one, 5,000,000 questions a day:
-  5,000,000 × $0.0102 = $51,000 a day
+  5,000,000 a day × $0.0102 = $51,000 a day
 a year:
-  $51,000 × 365 ≈ $18.6 million
+  $51,000 a day × 365 days a year ≈ $18.6 million a year
 ```
 
 At 1,000 questions a day, that is a fine design. At 5 million, the bill is $51,000 a day, and two more gaps show up.
@@ -67,11 +67,11 @@ When an editor saves a page, the indexer re-chunks and re-embeds it, replaces it
 
 These size the answer service, the indexes, the reranker and the model bill. A day is 86,400 seconds, and figures are rounded.
 
-- **Questions:** about 600 a second at peak. 5,000,000 ÷ 86,400 ≈ 58 a second on average, and 58 × 10 ≈ 600.
+- **Questions:** about 600 a second at peak. 5,000,000 a day ÷ 86,400 seconds a day ≈ 58 a second on average, and 58 a second × 10 ≈ 600 a second.
 - **Indexes:** about 300 MB, small enough to keep in memory. 10,000 pages × 5 chunks = 50,000 chunks. Their text is 50,000 × 2 KB = 100 MB, and their embeddings are 50,000 × 4 KB = 200 MB (1,024 numbers × 4 bytes ≈ 4 KB each).
-- **Reranker:** 20 GPUs. At peak, 600 questions × 50 candidates = 30,000 question-passage pairs a second. Assume one GPU scores 2,000 pairs a second: 30,000 ÷ 2,000 = 15, plus a third for headroom is 20.
-- **Model tokens:** 12 billion in and 1 billion out a day. 5,000,000 questions × 2,400 tokens in = 12 billion, and 5,000,000 × 200 out = 1 billion.
-- **Model bill:** $51,000 a day with the large model alone. 12,000 million tokens in × $3 per million = $36,000, plus 1,000 million out × $15 per million = $15,000.
+- **Reranker:** 20 GPUs. At peak, 600 questions a second × 50 candidates = 30,000 question-passage pairs a second. Assume one GPU scores 2,000 pairs a second: 30,000 a second ÷ 2,000 a second = 15, plus a third for headroom is 20.
+- **Model tokens:** 12 billion in and 1 billion out a day. 5,000,000 questions a day × 2,400 tokens in = 12 billion a day, and 5,000,000 a day × 200 out = 1 billion a day.
+- **Model bill:** $51,000 a day with the large model alone. 12,000 million input tokens a day × $3 per million = $36,000 a day, plus 1,000 million output tokens a day × $15 per million = $15,000 a day.
 
 ## API and data model
 
@@ -117,9 +117,9 @@ The simpler way to check a change is to ship it to a slice of live traffic and w
 
 ```text
 questions in the test:
-  5,000,000 × 0.05 = 250,000 a day
+  5,000,000 a day × 0.05 = 250,000 a day
 wrong answers:
-  250,000 ÷ 20 = 12,500 a day
+  250,000 a day ÷ 20 = 12,500 a day
 ```
 
 That is 12,500 customers a day acting on a wrong answer before anyone reads a thumbs-down, and a thumbs-down can't show that an answer invented a fact the customer believed.

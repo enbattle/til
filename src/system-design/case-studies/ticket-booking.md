@@ -31,7 +31,7 @@ For a small event that's fine. Say 2,000 fans arrive in the first minute, each m
 arrivals a second:
   2,000 ÷ 60 s ≈ 33 a second
 share of one server:
-  33 ÷ 2,000 ≈ 2%
+  33 a second ÷ 2,000 a second ≈ 2%
 ```
 
 Now run the same steps on the big on-sale of 2 million fans:
@@ -40,7 +40,7 @@ Now run the same steps on the big on-sale of 2 million fans:
 arrivals a second:
   2,000,000 ÷ 60 s ≈ 33,000 a second
 against one server:
-  33,000 ÷ 2,000 ≈ 17 times too much
+  33,000 a second ÷ 2,000 a second ≈ 17 times too much
 ```
 
 The database is 17 times over, and the overload feeds itself: a fan whose request fails or times out simply tries again, so the retries add to the load. Even at a pace the database could take, two fans would still reach for the same seat.
@@ -63,11 +63,11 @@ That's every part. Now to size them.
 
 These size the waiting room, the CDN, the booking service, the inventory database and the seat map. A minute is 60 seconds, and figures are rounded.
 
-- **Waiting room:** about 33,000 arrivals a second, as worked out in "Start simple": 2,000,000 ÷ 60 s ≈ 33,000.
-- **CDN:** about 100,000 status checks a second. Assume every waiting fan asks "is it my turn?" every 20 seconds: 2,000,000 ÷ 20 s = 100,000. All of them get the same now-serving number, so the CDN answers them and the waiting room sees only misses.
-- **Booking service:** about 33,000 shoppers admitted, over 133 seconds. Assume 2.5 tickets an order and 60% of admitted shoppers buying: 50,000 seats ÷ 2.5 = 20,000 orders, and 20,000 ÷ 0.6 ≈ 33,300 shoppers. At an assumed admission rate of 250 a second, 33,300 ÷ 250 ≈ 133 s.
-- **Inventory database:** about 500 holds a second on one event, a quarter of the 2,000 one server takes (500 ÷ 2,000 = 25%). Assume two hold attempts per admitted shopper, since a seat is often just gone: 250 × 2 = 500. All the inventory is small. Assume 100,000 events of 2,000 seats at 100 bytes a row: 100,000 × 2,000 = 200,000,000 rows, and 200,000,000 × 100 B = 20 GB.
-- **Seat map:** about 6 KB, rebuilt once a second as a **bitmap**, one bit per seat. 50,000 seats ÷ 8 bits per byte = 6,250 bytes.
+- **Waiting room:** about 33,000 arrivals a second, as worked out in "Start simple": 2,000,000 fans ÷ 60 s ≈ 33,000 a second.
+- **CDN:** about 100,000 status checks a second. Assume every waiting fan asks "is it my turn?" every 20 seconds: 2,000,000 fans ÷ 20 s = 100,000 a second. All of them get the same now-serving number, so the CDN answers them and the waiting room sees only misses.
+- **Booking service:** about 33,000 shoppers admitted, over 133 seconds. Assume 2.5 tickets an order and 60% of admitted shoppers buying: 50,000 seats ÷ 2.5 = 20,000 orders, and 20,000 ÷ 0.6 ≈ 33,300 shoppers. At an assumed admission rate of 250 a second, 33,300 shoppers ÷ 250 a second ≈ 133 s.
+- **Inventory database:** about 500 holds a second on one event, a quarter of the 2,000 one server takes (500 a second ÷ 2,000 a second = 25%). Assume two hold attempts per admitted shopper, since a seat is often just gone: 250 a second × 2 = 500 a second. All the inventory is small. Assume 100,000 events of 2,000 seats at 100 bytes a row: 100,000 × 2,000 = 200,000,000 rows, and 200,000,000 × 100 B = 20 GB.
+- **Seat map:** about 6 KB, rebuilt once a second as a **bitmap**, one bit per seat. 50,000 seats × 1 bit ÷ 8 bits a byte = 6,250 bytes.
 
 The database carries only 500 holds a second, an amount one server takes comfortably, once the waiting room has done its job. Next, what those requests carry and where it lands.
 
@@ -104,7 +104,7 @@ arrivals:
 let through:
   500 a second
 turned away, retrying:
-  33,000 − 500 = 32,500 a second, at least
+  33,000 a second − 500 a second = 32,500 a second, at least
 ```
 
 The limiter still absorbs at least 32,500 requests a second, growing as refused fans retry, and whoever retries hardest wins; bots retry better than people.

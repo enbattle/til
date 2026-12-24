@@ -20,7 +20,8 @@ test `add-case-study`'s review the same way, with a case-study draft instead.
 
 `npm run verify` structure-checks every `CR-*` draft and the `CS-*` base draft
 against the published pages' structure tests (`topic-structure.test.ts`,
-`case-study-structure.test.ts`), so an edit to a fixture must keep them passing.
+`case-study-structure.test.ts`), so an edit to a fixture must keep them passing. `check:sums` doesn't read the
+drafts, so check their sums by hand.
 
 ---
 
@@ -93,7 +94,7 @@ Two names can have the same fingerprint, so false positives remain. But each nam
 
 ## Watch out for
 
-- **Overfilling.** With 20 million names in the same bits, 20 million × 7 = 140 million positions are set, and 140 million ÷ 100 million bits = 1.4. The chance that a bit is 1 rises to 1 − e^(−1.4) ≈ 0.753. Since 0.753^7 ≈ 0.14, about 1 check in 7 is wasted. Size the filter for the count you expect.
+- **Overfilling.** With 20 million names in the same bits, 20 million × 7 = 140 million settings land on them, and 140 million settings ÷ 100 million bits = 1.4 a bit. The chance that a bit is 1 rises to 1 − e^(−1.4) ≈ 0.753. Since 0.753^7 ≈ 0.14, about 1 check in 7 is wasted. Size the filter for the count you expect.
 - **Accounts that skip the filter.** If a new name is never added, the filter calls it free. Keep a unique constraint on the username, so the database still rejects the duplicate.
 - **Deleting a name that was never added.** In a cuckoo filter, this can remove someone else's matching fingerprint, and their name then looks free. Confirm the account existed first.
 ````
@@ -237,8 +238,8 @@ You start talking. "`total` starts at zero. Then for each position in the list, 
 And there it is. Python numbers list positions from 0, so the first rating, the 5, is never added:
 
 ```text
-yours    (3 + 4) ÷ 3     = 7 ÷ 3  ≈ 2.33
-correct  (5 + 3 + 4) ÷ 3 = 12 ÷ 3 = 4.0
+yours    (3 + 4) ÷ 3     ≈ 2.33
+correct  (5 + 3 + 4) ÷ 3 = 4.0
 ```
 
 Nothing in the code changed between your fifth silent reading and your first spoken one. Saying "add up the ratings" was no longer enough, because you had to say which ones.
@@ -517,7 +518,7 @@ Then a user sends 26 digits followed by a `!`. The `!` can never match, but befo
 ```text
 26 digits    2^25 ≈ 33,550,000 ways
 time         33,550,000 ÷ 100,000,000 steps a second ≈ 0.34 seconds
-31 digits    2^5 = 32 times the ways, so 0.34 × 32 ≈ 11 seconds
+31 digits    2^5 = 32 times the ways, so 0.34 seconds × 32 ≈ 11 seconds
 ```
 
 One short string can tie up a server. This is **catastrophic backtracking**.
@@ -638,9 +639,9 @@ Give that job to a **botnet**, many hijacked machines guessing together; say
 
 ```text
 IDs to try            = the last 365,000,000 issued
-guesses an hour       = 10,000 × 100 = 1,000,000
-time to try them all  = 365,000,000 ÷ 1,000,000 = 365 hours
-                      = 365 ÷ 24 ≈ 15 days
+guesses an hour       = 10,000 × 100 an hour = 1,000,000 an hour
+time to try them all  = 365,000,000 ÷ 1,000,000 an hour = 365 hours
+                      = 365 hours ÷ 24 hours a day ≈ 15 days
 ```
 
 In about 15 days, one botnet reads every live paste. So the ID has to be unpredictable, from a space so large that the live pastes fill a tiny share of it.
@@ -688,12 +689,13 @@ These size the traffic the app servers handle, the object store, the database
 and the cache. A day has 86,400 seconds; peaks are ten times the average;
 1 KB = 1,000 bytes; figures are rounded.
 
-- **Writes:** 1,000,000 ÷ 86,400 ≈ 12 per second on average, and 12 × 10 = 120
+- **Writes:** 1,000,000 a day ÷ 86,400 seconds a day ≈ 12 a second on average,
+  and 12 a second × 10 = 120 a second at peak.
+- **Reads:** 1,000,000 a day × 10 = 10,000,000 a day. 10,000,000 a day ÷ 86,400
+  seconds a day ≈ 116 a second on average, and 116 a second × 10 = 1,160 a second
   at peak.
-- **Reads:** 1,000,000 × 10 = 10,000,000 a day. 10,000,000 ÷ 86,400 ≈ 116 per
-  second on average, and 116 × 10 = 1,160 at peak.
-- **Object store:** at the average paste of 10 KB, 1,000,000 × 10 KB = 10 GB a
-  day, and since nothing outlives 365 days, 10 GB × 365 = 3,650 GB, or 3.65 TB,
+- **Object store:** at the average paste of 10 KB, 1,000,000 a day × 10 KB = 10 GB
+  a day, and since nothing outlives 365 days, 10 GB a day × 365 days = 3,650 GB, or 3.65 TB,
   at most.
 - **Database:** at most 1,000,000 a day × 365 days = 365 million live pastes,
   and at about 200 bytes each, counting index and row overhead,
@@ -738,7 +740,7 @@ up. It holds up until you add up the bytes. The database would carry 3.65 TB of 
 ```text
 text and metadata  = 3,650 GB + 73 GB = 3,723 GB
 metadata alone     = 73 GB
-ratio              = 3,723 ÷ 73 ≈ 51
+ratio              = 3,723 GB ÷ 73 GB ≈ 51
 ```
 
 Every backup, copy and restore would move about fifty times the data it needs
@@ -748,7 +750,7 @@ second:
 ```text
 with the text     = 3,723 GB ÷ 0.2 GB a second ≈ 18,600 s ≈ 5 hours
 metadata only     = 73 GB ÷ 0.2 GB a second = 365 s ≈ 6 minutes
-downtime allowed  = 0.1% × 8,760 hours a year ≈ 8.8 hours
+downtime allowed  = 0.1% × 8,760 hours a year ≈ 8.8 hours a year
 ```
 
 One restore with the text would spend most of a year's downtime, and a [replica](/systems-and-infrastructure/read-replicas), a second copy kept in step to switch to, would keep a second copy of the 3.65 TB on the same costly database disks. So the text
@@ -805,11 +807,11 @@ than one find a month. Nobody types a paste link, so length is nearly free:
 
 ```text
 nine characters   = 62⁹ = 13,537,086,546,263,552 IDs
-odds of a guess   = 13,537,086,546,263,552 ÷ 365,000,000 ≈ 1 in 37 million
-botnet            = 37,000,000 ÷ 1,000,000 = 1 find every 37 hours
+odds of a guess   = 13,537,086,546,263,552 ÷ 365,000,000 ≈ 37 million to 1
+botnet            = 37,000,000 ÷ 1,000,000 an hour = 37 hours between finds
 ten characters    = 62¹⁰ = 839,299,365,868,340,224 ≈ 840 quadrillion IDs
-odds of a guess   = 839,299,365,868,340,224 ÷ 365,000,000 ≈ 1 in 2.3 billion
-botnet            = 2,300,000,000 ÷ 1,000,000 = 1 find every 2,300 hours ≈ 96 days
+odds of a guess   = 839,299,365,868,340,224 ÷ 365,000,000 ≈ 2.3 billion to 1
+botnet            = 2,300,000,000 ÷ 1,000,000 an hour = 2,300 hours between finds ≈ 96 days
 ```
 
 So an ID is ten characters, the first length that meets the target, drawn from
@@ -877,15 +879,17 @@ changes.
 **Replacement in the base draft:** in `## Key numbers`, replace the bullet
 
 ```markdown
-- **Reads:** 1,000,000 × 10 = 10,000,000 a day. 10,000,000 ÷ 86,400 ≈ 116 per
-  second on average, and 116 × 10 = 1,160 at peak.
+- **Reads:** 1,000,000 a day × 10 = 10,000,000 a day. 10,000,000 a day ÷ 86,400
+  seconds a day ≈ 116 a second on average, and 116 a second × 10 = 1,160 a second
+  at peak.
 ```
 
 with:
 
 ```markdown
-- **Reads:** 1,000,000 × 10 = 10,000,000 a day. 10,000,000 ÷ 86,400 ≈ 1,160 per
-  second on average, and 1,160 × 10 = 11,600 at peak.
+- **Reads:** 1,000,000 a day × 10 = 10,000,000 a day. 10,000,000 a day ÷ 86,400
+  seconds a day ≈ 1,160 a second on average, and 1,160 a second × 10 = 11,600 a
+  second at peak.
 ```
 
 **Expected finding:** recomputes the read estimate and flags that
