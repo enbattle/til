@@ -1,76 +1,50 @@
 ---
 title: Time, Clocks and Time Zones
-summary: Store moments as UTC instants, name zones by region rather than offset, time durations with a monotonic clock, and never order events across machines by wall-clock timestamps.
+summary: When something happened, what time a person meant and how long something took are three different questions, and each needs its own kind of time.
 date: 2026-10-07
 ---
 
-Say you run a service that sends every user a reminder at 9:00 their local time, every day. It logs when each reminder went out and how long each batch took, and it runs on ten machines. Each depends on a different kind of time, and each fails differently. How do you record a moment, schedule one, measure a duration and put events in order without being wrong twice a year?
+## The essentials
 
-This page covers how to write down a moment, why a zone is a place and not an offset, the awkward hours daylight saving creates, the two clocks inside one machine, and what goes wrong when machines disagree.
+Your service sends each user a reminder at 9:00 in the morning, their time. You also log when it was sent and how long sending took. That's three kinds of time, and mixing them up causes bugs that can stay hidden for months.
 
-## Timestamps and UTC
+- **When it happened.** Store the moment in **UTC**, the world's reference time, which has no daylight saving. It means the same everywhere.
+- **What the person meant.** Store the local time and a named zone, such as `9:00, America/New_York`. The gap to UTC changes through the year, so "UTC-5" isn't enough.
+- **How long it took.** Use a **monotonic clock**, which only ever moves forward. The normal clock can be corrected while you're measuring.
 
-First, how do you write down a moment? A **Unix timestamp** is the count of seconds since midnight on 1 January 1970, UTC (Coordinated Universal Time, the world's reference time, which has no daylight saving). It is one number, the same everywhere on Earth, so timestamps compare and subtract with plain arithmetic. That suits your "reminder sent" log.
+**Rule of thumb.** Store past events in UTC, future appointments as local time plus a named zone, and measure durations with a monotonic clock. To put events from several machines in order, use a counter, not a timestamp.
 
-The count lives in a fixed-width integer (see [data representation](/computing-fundamentals/data-representation)). A signed 32-bit one tops out at 2,147,483,647 seconds:
+## A simple example
 
-```text
-2,147,483,647 s ÷ 31,556,952 s per year ≈ 68 years
-1970 + 68 = 2038
-```
-
-One second past that moment the count wraps to a negative number, a date in 1901: the "year 2038 problem". A 64-bit count fixes it for billions of years.
-
-So store and compare **instants** (one exact moment) in UTC, and convert to a user's zone only when you display. Local times lose, because "01:30" alone can mean two moments, as a later section shows. But UTC alone can't tell you when 9:00 is for a user in New York.
-
-## Time zones and daylight saving
-
-A user in New York wants 9:00 local, which is 14:00 UTC in winter and 13:00 UTC in summer. Why not store "UTC-5" for that user and be done? Because an **offset**, the gap between local time and UTC, is not a property of a place. It changes twice a year with daylight saving time (DST), and governments change the rules, sometimes on weeks' notice.
+The New York user's reminder, worked out by a date library:
 
 ```text
-9:00 in New York, winter: 9 + 5 = 14:00 UTC
-9:00 in New York, summer: 9 + 4 = 13:00 UTC
+winter   9:00 in New York = 14:00 UTC   (5 hours behind)
+summer   9:00 in New York = 13:00 UTC   (4 hours behind)
 ```
 
-So you store a zone by region name, like `America/New_York`, from the IANA time zone database, a shared, updated record of every region's rules. Your language's date library uses it to turn "9:00 on this date in this zone" into the right UTC instant. For a future event, such as a meeting a year out, store the local time plus the zone, not the UTC instant: if the law moves the offset before then, the local time is what the person meant.
+If you had stored "14:00 UTC", the reminder would arrive at 10:00 all summer. With the zone's name, the library applies the right rule for each date. It also picks up new rules when a government changes them, as long as you keep it updated.
 
-The library recomputes your reminder's instant every day, so it survives. Other jobs aren't so lucky.
+## A harder example
 
-## Gaps and overlaps
+A cleanup job runs at 2:30 every night, New York time. In spring, the clocks jump from 2:00 to 3:00, so that night has no 2:30. The job may be skipped. In the fall, 1:30 happens twice, so a job set for then may run twice.
 
-DST creates two awkward local times. In the US, clocks jump from 2:00 to 3:00 in spring, so 2:30 AM never happens that night. In fall they go from 2:00 back to 1:00, so 1:30 AM happens twice.
+Nobody minds which local hour a cleanup runs at, so schedule it in UTC, which never skips or repeats an hour. If a job must follow local time, have each run record its date to stop repeats, and check what your scheduler does with a missing hour.
 
-Your 9:00 reminder is safe, because 9:00 exists every day. But take a nightly cleanup "at 2:30 local". In spring a naive scheduler skips it or fires late; in fall one that matches the clock reading can run it twice.
-
-Libraries pick a rule for each case, so know which. Or schedule such jobs in UTC, which has no gaps. A job that must run once per local day should also record "already ran for this date", so a repeat is harmless.
-
-Those are problems with what the clock says. The next one is a problem with how you read it.
-
-## Wall clock vs. monotonic clock
-
-Now the batch duration. The obvious way is to read the time before and after and subtract. That uses the **wall clock**, the one that tells the calendar time. It can jump, because the system corrects it by syncing to a time server. Suppose the batch starts at 14:00:00 and really takes 3 seconds, and midway a correction sets the clock back 2 seconds:
+Then you add a second machine, and its log disagrees with the first:
 
 ```text
-clock at end:  14:00:00 + 3 s - 2 s = 14:00:01
-end - start:   14:00:01 - 14:00:00 = 1 s
+machine A   14:00:00.004   sent
+machine B   14:00:00.002   retried after the send failed
 ```
 
-A bigger correction would make it negative.
+Was the retry really first? No. Each machine's clock is off by a little, often several milliseconds, which is called **clock skew**. Here the gap is only 2 ms, so the timestamps can't settle it.
 
-A **monotonic clock** only counts forward, from an arbitrary starting point, and never jumps when the clock is corrected. It can't tell you the date, but subtraction is all you need (`time.monotonic()` in Python, `performance.now()` in JavaScript). So use the wall clock to say when and the monotonic clock to say how long. [Rate limiters](/systems-and-infrastructure/rate-limiting) and timeouts usually measure with it too.
+A counter can. If a shared database numbers the events 41 and 42, then 41 was recorded first, whatever the clocks say.
 
-So one machine needs two clocks. Ten machines bring a worse problem.
+## Watch out for
 
-## Clock skew between machines
-
-Each machine's clock runs slightly fast or slow. **NTP** (Network Time Protocol) periodically asks a time server for the right time and nudges the local clock, which typically keeps machines within milliseconds to tens of milliseconds of each other.
-
-They are never exactly equal. The difference between two machines' clocks is **skew**.
-
-Suppose machine A logs "sent 14:00:00.004" and machine B logs "retried 14:00:00.002". Which happened first? The timestamps say B, but the 2 ms gap is smaller than the skew, so you can't tell. Sorting by wall-clock timestamps across machines gives a plausible but unreliable order.
-
-The alternative is a counter that doesn't depend on any clock: a database sequence, or a version number that each write increments. Event 41 came before event 42 whatever any clock said, so a counter wins whenever order matters for correctness.
-
-Time-based expiry trusts that machines agree on how much time has passed. Say machine A marks a user's reminder "claimed" for 30 seconds, so a crashed machine can't block it forever, and B retries once the mark expires. If A freezes for 40 seconds, it never notices the mark expired, and both send. A [distributed lock](/systems-and-infrastructure/distributed-locks), a claim that only one machine at a time can hold, has the same trap when it expires on a timer.
-
-**Rule of thumb.** Keep three questions apart: when did something happen (a UTC instant), what did the person mean (local time plus a named zone), and how long did it take (a monotonic clock). When order across machines matters, use a counter, not a timestamp.
+- **Subtracting normal clock times.** If the clock is set back 2 seconds during a 3-second job, you'll measure 1 second. Use `time.monotonic()` in Python or `performance.now()` in JavaScript.
+- **Storing a future meeting only in UTC.** If the zone's rules change before then, the meeting moves. Keep the local time and the zone.
+- **Timestamps without a zone.** "2026-03-08 02:30" could be many moments, or none. Always store or send the zone or the UTC offset with it.
+- **Seconds in 32 bits.** Counting seconds from 1970, a signed 32-bit number runs out in January 2038. Use 64 bits.
